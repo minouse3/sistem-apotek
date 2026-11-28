@@ -4,14 +4,10 @@
 
 {{define "content"}}
 <div class="sw-page-header">
-  <div>
-    <h1 class="sw-page-title">Kasir (POS)</h1>
-    <p class="sw-page-subtitle">Alokasi batch otomatis mengikuti FEFO dan mengecualikan batch kedaluwarsa 30 hari atau kurang.</p>
-  </div>
+  <h1 class="sw-page-title">Kasir (POS)</h1>
   <div class="sw-header-actions">
-    <a href="/pos/riwayat" class="sw-btn sw-btn-secondary">
+    <a href="/pos/riwayat" class="sw-icon-btn" aria-label="Riwayat Transaksi" title="Riwayat Transaksi">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clock-counter-clockwise"></use></svg>
-      <span>Riwayat Transaksi</span>
     </a>
   </div>
 </div>
@@ -136,7 +132,7 @@
             class="form-control sw-num"
             id="pos-cash-paid"
             min="0"
-            step="500"
+            step="1"
             inputmode="numeric"
             placeholder="0"
             data-pos-paid>

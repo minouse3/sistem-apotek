@@ -30,6 +30,19 @@
 
   const formatRupiah = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
 
+  const createIcon = (symbolId, size = 15) => {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "sw-icon");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS(ns, "use");
+    use.setAttribute("href", `/static/vendor/phosphor/icons.svg#${symbolId}`);
+    svg.append(use);
+    return svg;
+  };
+
   const showError = (msg) => {
     if (!(errorBox instanceof HTMLElement)) return;
     errorBox.textContent = msg;
@@ -101,7 +114,8 @@
       removeBtn.type = "button";
       removeBtn.className = "sw-icon-btn sw-icon-btn-sm sw-icon-btn-danger";
       removeBtn.setAttribute("aria-label", `Hapus ${item.nama}`);
-      removeBtn.textContent = "×";
+      removeBtn.title = `Hapus ${item.nama}`;
+      removeBtn.append(createIcon("ph-trash", 15));
       removeBtn.addEventListener("click", () => {
         cart.delete(item.id);
         renderCart();
@@ -212,6 +226,10 @@
       });
       const data = await res.json();
       if (!res.ok) {
+        cart.forEach((entry) => {
+          entry.batches = [];
+        });
+        renderCart();
         showError(data.error || "Stok tidak mencukupi.");
         if (previewStatus instanceof HTMLElement) previewStatus.textContent = "";
         return;
@@ -295,7 +313,9 @@
       btn.dataset.faktor = String(p.faktor_konversi);
       btn.dataset.harga = String(p.harga_jual);
       btn.dataset.max = String(p.max_paket);
-      btn.textContent = "+ Tambah";
+      const label = document.createElement("span");
+      label.textContent = "Tambah";
+      btn.append(createIcon("ph-plus", 15), label);
       tdAction.append(btn);
 
       tr.append(tdName, tdRak, tdStok, tdHarga, tdAction);

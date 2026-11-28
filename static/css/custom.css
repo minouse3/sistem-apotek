@@ -1148,4 +1148,9 @@ select.form-select::picker-icon {
     border: 0;
     padding: 0 0 16px;
   }
+
+  .sw-receipt-print {
+    max-width: 100%;
+    box-shadow: none;
+  }
 }

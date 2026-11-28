@@ -289,7 +289,7 @@ func mapPOSDomainError(err error) (int, string) {
 	case errors.Is(err, ErrInsufficientStock):
 		return http.StatusUnprocessableEntity, err.Error()
 	case errors.Is(err, ErrReasonRequired):
-		return http.StatusBadRequest, "Masukkan alasan pembatalan maksimal 1.000 karakter."
+		return http.StatusUnprocessableEntity, "Masukkan alasan pembatalan maksimal 1.000 karakter."
 	case errors.Is(err, ErrAlreadyCanceled):
 		return http.StatusConflict, "Transaksi ini sudah dibatalkan sebelumnya."
 	case errors.Is(err, ErrHasActiveReturn):

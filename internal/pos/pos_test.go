@@ -230,5 +230,25 @@ func TestHandlerCheckoutAndVoidErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("void returns 422 when reason is empty", func(t *testing.T) {
+		store.voidErr = ErrReasonRequired
+		form := url.Values{"alasan_batal": {"   "}}
+		req := httptest.NewRequest(http.MethodPost, "/pos/struk/42/void", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetPathValue("id", "42")
+		rec := httptest.NewRecorder()
+		h.voidReceipt(rec, req)
+
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status = %d, want 422", rec.Code)
+		}
+	})
+
 	_ = middleware.CurrentUser
+}
+
+func TestEscapeLike(t *testing.T) {
+	if got := escapeLike(`50%_a\b`); got != `50\%\_a\\b` {
+		t.Fatalf("escapeLike = %q, want %q", got, `50\%\_a\\b`)
+	}
 }

@@ -175,8 +175,13 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 	}
 }
 
+func escapeLike(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
+}
+
 func (s *PostgresStore) ListSellableProducts(ctx context.Context, keyword string) ([]SellableProduct, error) {
-	keyword = strings.TrimSpace(keyword)
+	keyword = escapeLike(strings.TrimSpace(keyword))
 	rows, err := s.pool.Query(ctx, `
 		SELECT
 			os.id_obat_satuan,
@@ -201,7 +206,7 @@ func (s *PostgresStore) ListSellableProducts(ctx context.Context, keyword string
 		WHERE o.status_aktif = TRUE
 		  AND os.aktif = TRUE
 		  AND os.boleh_dijual = TRUE
-		  AND ($1 = '' OR o.kode_obat ILIKE '%' || $1 || '%' OR o.nama_obat ILIKE '%' || $1 || '%')
+		  AND ($1 = '' OR o.kode_obat ILIKE '%' || $1 || '%' ESCAPE '\' OR o.nama_obat ILIKE '%' || $1 || '%' ESCAPE '\')
 		GROUP BY os.id_obat_satuan, o.id_obat, o.kode_obat, o.nama_obat, o.lokasi_rak,
 		         st.nama_satuan, sd.nama_satuan, os.faktor_konversi, os.harga_jual
 		HAVING COALESCE(SUM(b.stok_tersisa), 0) >= os.faktor_konversi
@@ -478,6 +483,9 @@ func (s *PostgresStore) Checkout(ctx context.Context, user auth.User, req Checko
 	jumlahBayar := totalInt
 	kembalian := 0
 	if method == "TUNAI" {
+		if int64(req.JumlahBayar) > maxPostgresInt {
+			return 0, ErrInvalidPayment
+		}
 		if req.JumlahBayar < totalInt {
 			return 0, ErrInsufficientPay
 		}
@@ -552,7 +560,7 @@ func (s *PostgresStore) Checkout(ctx context.Context, user auth.User, req Checko
 
 	for _, batchID := range batchIDs {
 		qty := batchDeductions[batchID]
-		_, err = tx.Exec(ctx, `
+		tag, err := tx.Exec(ctx, `
 			UPDATE batch
 			SET stok_tersisa = stok_tersisa - $1,
 			    status_batch = CASE WHEN stok_tersisa - $1 = 0 THEN 'HABIS' ELSE status_batch END
@@ -560,6 +568,9 @@ func (s *PostgresStore) Checkout(ctx context.Context, user auth.User, req Checko
 		`, qty, batchID)
 		if err != nil {
 			return 0, fmt.Errorf("deduct batch stock: %w", err)
+		}
+		if tag.RowsAffected() != 1 {
+			return 0, ErrInsufficientStock
 		}
 
 		_, err = tx.Exec(ctx, `
@@ -590,7 +601,7 @@ func statusLabel(status string) string {
 }
 
 func (s *PostgresStore) ListReceipts(ctx context.Context, filter ReceiptFilter, includeOwnerFinance bool) ([]ReceiptSummary, map[int]int, error) {
-	keyword := strings.TrimSpace(filter.Keyword)
+	keyword := escapeLike(strings.TrimSpace(filter.Keyword))
 	tanggal := strings.TrimSpace(filter.Tanggal)
 	status := strings.TrimSpace(filter.Status)
 
@@ -610,8 +621,8 @@ func (s *PostgresStore) ListReceipts(ctx context.Context, filter ReceiptFilter, 
 	query += `
 		FROM penjualan p
 		JOIN pengguna u ON u.id_pengguna = p.id_pengguna
-		WHERE ($1 = '' OR p.nomor_transaksi ILIKE '%' || $1 || '%' OR u.nama_pengguna ILIKE '%' || $1 || '%')
-		  AND ($2 = '' OR (p.tanggal_penjualan AT TIME ZONE 'Asia/Jakarta')::date = $2::date)
+		WHERE ($1 = '' OR p.nomor_transaksi ILIKE '%' || $1 || '%' ESCAPE '\' OR u.nama_pengguna ILIKE '%' || $1 || '%' ESCAPE '\')
+		  AND ($2 = '' OR (p.tanggal_penjualan AT TIME ZONE 'Asia/Jakarta')::date = NULLIF($2, '')::date)
 		  AND ($3 = '' OR p.status = $3)
 		ORDER BY p.tanggal_penjualan DESC, p.id_penjualan DESC
 		LIMIT 100

@@ -15,9 +15,8 @@
     </div>
   </div>
   <div class="sw-header-actions">
-    <button type="button" class="sw-btn sw-btn-secondary" data-print-page>
+    <button type="button" class="sw-icon-btn" data-print-page aria-label="Cetak struk" title="Cetak struk">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-printer"></use></svg>
-      <span>Cetak Struk</span>
     </button>
     <a href="/pos" class="sw-btn sw-btn-primary">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
@@ -28,10 +27,7 @@
 
 <section class="sw-panel mb-4 sw-receipt-print">
   <div class="sw-panel-header">
-    <div>
-      <h2 class="sw-section-title">Apotek Sumber Waras</h2>
-      <p class="sw-meta mb-0">Struk Penjualan Resmi</p>
-    </div>
+    <h2 class="sw-section-title">Apotek Sumber Waras</h2>
     <span class="sw-badge {{if eq .Receipt.Status "DIBATALKAN"}}sw-badge-rose{{else}}sw-badge-sage{{end}}">{{.Receipt.StatusLabel}}</span>
   </div>
 
