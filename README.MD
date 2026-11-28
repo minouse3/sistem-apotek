@@ -16,6 +16,7 @@ Web application for pharmacy inventory control, PBF supplier receiving, automati
 - `migrations/001_init_schema.sql` defines all 19 PostgreSQL tables and seeds the three roles and one demo owner. `migrations/002_seed_satuan.sql` seeds the default units (tablet, strip, box, and others).
 - Master data pages are available at `/obat` (medicines, packaging units, conversions, and selling prices), `/satuan` (add and rename units, `staf` and `pemilik`), `/pbf` (PBF distributors, `staf` and `pemilik`), `/karyawan` (employee accounts, `pemilik` only), and `/akun` (own profile and password change, all roles).
 - PBF batch receiving is available at `/penerimaan` (`staf` and `pemilik`, with persisted prices/totals and invoice cancellation restricted to `pemilik`).
+- POS checkout with automatic FEFO, receipt history, printable receipts, and void workflows are available at `/pos`, `/pos/riwayat`, and `/pos/struk/{id}` (`kasir` and `pemilik`, with HPP/gross profit omitted for `kasir`).
 - `preview/index.html` provides a static local HTML preview with sample data.
 
 ## Getting started
