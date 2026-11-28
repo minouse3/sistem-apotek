@@ -17,6 +17,9 @@ Web application for pharmacy inventory control, PBF supplier receiving, automati
 - Master data pages are available at `/obat` (medicines, packaging units, conversions, and selling prices), `/satuan` (add and rename units, `staf` and `pemilik`), `/pbf` (PBF distributors, `staf` and `pemilik`), `/karyawan` (employee accounts, `pemilik` only), and `/akun` (own profile and password change, all roles).
 - PBF batch receiving is available at `/penerimaan` (`staf` and `pemilik`, with persisted prices/totals and invoice cancellation restricted to `pemilik`).
 - POS checkout with automatic FEFO, receipt history, printable receipts, and void workflows are available at `/pos`, `/pos/riwayat`, and `/pos/struk/{id}` (`kasir` and `pemilik`, with HPP/gross profit omitted for `kasir`).
+- Cashier shift management is available at `/shift` (`kasir` and `pemilik`, with owner cashier-duty confirmation).
+- Sales returns and owner refund approval are available at `/retur`, `/retur/baru`, and `/retur/{id}` (`kasir` and `pemilik`, with approve/reject restricted to `pemilik`).
+- Blind stock opname and owner variance approval are available at `/opname`, `/opname/{id}/hitung`, and `/opname/{id}` (`staf` and `pemilik`, hiding `stok_sistem` and variances during blind counting and for `staf`).
 - `preview/index.html` provides a static local HTML preview with sample data.
 
 ## Getting started

@@ -11,7 +11,9 @@ import (
 	"github.com/minouse3/sistem-apotek/internal/auth"
 	"github.com/minouse3/sistem-apotek/internal/laporan"
 	"github.com/minouse3/sistem-apotek/internal/obat"
+	"github.com/minouse3/sistem-apotek/internal/opname"
 	"github.com/minouse3/sistem-apotek/internal/pos"
+	"github.com/minouse3/sistem-apotek/internal/retur"
 	"github.com/minouse3/sistem-apotek/internal/view"
 )
 
@@ -548,8 +550,199 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 		}{
 			PageMeta: view.NewPageMeta(staf, "Beranda", "dashboard"),
 		})
-		if strings.Contains(recStafHome.Body.String(), `href="/pos"`) {
-			t.Fatal("staf sidebar should not show POS link")
+		if strings.Contains(recStafHome.Body.String(), `href="/pos"`) ||
+			strings.Contains(recStafHome.Body.String(), `href="/retur"`) ||
+			strings.Contains(recStafHome.Body.String(), `href="/shift"`) {
+			t.Fatal("staf sidebar should not show POS, retur, or shift links")
+		}
+	})
+
+	t.Run("retur, opname, and shift templates enforce RBAC and blind opname", func(t *testing.T) {
+		recReturList := httptest.NewRecorder()
+		renderer.Render(recReturList, http.StatusOK, "templates/retur/daftar.html", struct {
+			view.PageMeta
+			Filter      retur.ReturnFilter
+			Returns     []retur.ReturnSummary
+			IsOwner     bool
+			FilterError string
+			Notice      string
+		}{
+			PageMeta: view.NewPageMeta(kasir, "Retur Penjualan", "retur"),
+		})
+		if recReturList.Code != http.StatusOK || strings.Contains(recReturList.Body.String(), "—") {
+			t.Fatalf("retur/daftar render failed (status %d)", recReturList.Code)
+		}
+
+		recReturNew := httptest.NewRecorder()
+		renderer.Render(recReturNew, http.StatusOK, "templates/retur/baru.html", struct {
+			view.PageMeta
+			Keyword      string
+			Sales        []retur.EligibleSale
+			SelectedSale *retur.SaleForReturn
+			LineValues   map[int]any
+			FormError    string
+			ListError    string
+		}{
+			PageMeta: view.NewPageMeta(kasir, "Ajukan Retur Penjualan", "retur"),
+		})
+		if recReturNew.Code != http.StatusOK || strings.Contains(recReturNew.Body.String(), "—") {
+			t.Fatalf("retur/baru render failed (status %d)", recReturNew.Code)
+		}
+
+		for _, tc := range []struct {
+			name    string
+			user    auth.User
+			isOwner bool
+		}{
+			{name: "kasir", user: kasir, isOwner: false},
+			{name: "pemilik", user: pemilik, isOwner: true},
+		} {
+			recDetail := httptest.NewRecorder()
+			renderer.Render(recDetail, http.StatusOK, "templates/retur/detail.html", struct {
+				view.PageMeta
+				Return      retur.ReturnDetail
+				IsOwner     bool
+				Notice      string
+				ActionError string
+				NoteValue   string
+			}{
+				PageMeta: view.NewPageMeta(tc.user, "Retur RTR-001", "retur"),
+				Return: retur.ReturnDetail{
+					IDRetur:           1,
+					NomorRetur:        "RTR-001",
+					IDPenjualan:       1,
+					NomorTransaksi:    "TRX-001",
+					Status:            "MENUNGGU_PERSETUJUAN",
+					StatusLabel:       "Menunggu Persetujuan",
+					BadgeClass:        "sw-badge-amber",
+					TotalPengembalian: 5000,
+				},
+				IsOwner: tc.isOwner,
+			})
+			body := recDetail.Body.String()
+			if recDetail.Code != http.StatusOK || strings.Contains(body, "—") {
+				t.Fatalf("retur/detail (%s) render failed (status %d)", tc.name, recDetail.Code)
+			}
+			if tc.isOwner && !strings.Contains(body, "Persetujuan Pemilik") {
+				t.Fatal("owner retur detail missing approval panel")
+			}
+			if !tc.isOwner && strings.Contains(body, "Persetujuan Pemilik") {
+				t.Fatal("kasir retur detail leaked owner approval panel")
+			}
+		}
+
+		recOpnameList := httptest.NewRecorder()
+		renderer.Render(recOpnameList, http.StatusOK, "templates/opname/daftar.html", struct {
+			view.PageMeta
+			StatusFilter string
+			Sessions     []opname.SessionSummary
+			FilterError  string
+			Notice       string
+		}{
+			PageMeta: view.NewPageMeta(staf, "Stock Opname", "opname"),
+		})
+		if recOpnameList.Code != http.StatusOK || strings.Contains(recOpnameList.Body.String(), "—") {
+			t.Fatalf("opname/daftar render failed (status %d)", recOpnameList.Code)
+		}
+
+		recOpnameCount := httptest.NewRecorder()
+		renderer.Render(recOpnameCount, http.StatusOK, "templates/opname/hitung.html", struct {
+			view.PageMeta
+			Session   opname.SessionSummary
+			Keyword   string
+			Batches   []opname.BlindBatchItem
+			Notice    string
+			PageError string
+			RowError  struct {
+				BatchID   int
+				StokFisik string
+				Alasan    string
+				Message   string
+			}
+		}{
+			PageMeta: view.NewPageMeta(pemilik, "Hitung Fisik SO-001", "opname"),
+			Session:  opname.SessionSummary{IDStockOpname: 1, NomorSesi: "SO-001", Status: "DRAFT"},
+			Batches: []opname.BlindBatchItem{
+				{IDBatch: 1, NamaObat: "Paracetamol", NomorBatch: "B-1", LokasiRak: "RAK-A1", SatuanDasar: "tablet", ExpiryDate: "01-01-2027", CheckpointMutasi: 4},
+			},
+		})
+		bodyCount := recOpnameCount.Body.String()
+		if recOpnameCount.Code != http.StatusOK || strings.Contains(bodyCount, "Stok Sistem") || strings.Contains(bodyCount, "—") {
+			t.Fatal("opname/hitung leaked Stok Sistem or failed render")
+		}
+
+		recOpnameStaf := httptest.NewRecorder()
+		renderer.Render(recOpnameStaf, http.StatusOK, "templates/opname/detail.html", struct {
+			view.PageMeta
+			Session     opname.SessionDetail
+			IsOwner     bool
+			Notice      string
+			ActionError string
+			NoteValue   string
+		}{
+			PageMeta: view.NewPageMeta(staf, "Opname SO-001", "opname"),
+			Session: opname.SessionDetail{
+				IDStockOpname:   1,
+				NomorSesi:       "SO-001",
+				Status:          "MENUNGGU_PERSETUJUAN",
+				StatusLabel:     "Menunggu Persetujuan",
+				BadgeClass:      "sw-badge-amber",
+				ShowOwnerReview: false,
+			},
+			IsOwner: false,
+		})
+		if strings.Contains(recOpnameStaf.Body.String(), "Stok Sistem") || strings.Contains(recOpnameStaf.Body.String(), "Persetujuan Penyesuaian") {
+			t.Fatal("staf opname detail leaked owner review or approval controls")
+		}
+
+		recOpnameOwner := httptest.NewRecorder()
+		renderer.Render(recOpnameOwner, http.StatusOK, "templates/opname/detail.html", struct {
+			view.PageMeta
+			Session     opname.SessionDetail
+			IsOwner     bool
+			Notice      string
+			ActionError string
+			NoteValue   string
+		}{
+			PageMeta: view.NewPageMeta(pemilik, "Opname SO-001", "opname"),
+			Session: opname.SessionDetail{
+				IDStockOpname:   1,
+				NomorSesi:       "SO-001",
+				Status:          "MENUNGGU_PERSETUJUAN",
+				StatusLabel:     "Menunggu Persetujuan",
+				BadgeClass:      "sw-badge-amber",
+				ShowOwnerReview: true,
+				OwnerRows: []opname.OwnerReviewRow{
+					{IDBatch: 1, NamaObat: "Paracetamol", SatuanDasar: "tablet", NomorBatch: "B-1", StokSistem: 10, StokFisik: 9, SelisihStok: -1, StokSaatIni: 8, UrutanPenghitungan: 1},
+				},
+			},
+			IsOwner: true,
+		})
+		if !strings.Contains(recOpnameOwner.Body.String(), "Stok Sistem") || !strings.Contains(recOpnameOwner.Body.String(), "Persetujuan Penyesuaian") {
+			t.Fatal("owner opname review missing system stock or approval controls")
+		}
+
+		recShift := httptest.NewRecorder()
+		renderer.Render(recShift, http.StatusOK, "templates/pos/shift.html", struct {
+			view.PageMeta
+			ActiveShift *auth.ShiftSummary
+			Shifts      []auth.ShiftSummary
+			IsOwner     bool
+			Notice      string
+			LoadError   string
+			OpenError   string
+			SaldoInput  string
+			CloseError  string
+			KasInput    string
+		}{
+			PageMeta: view.NewPageMeta(pemilik, "Shift Kasir", "shift"),
+			IsOwner:  true,
+			Shifts: []auth.ShiftSummary{
+				{IDShift: 1, NamaPengguna: "Nadya", WaktuBukaLabel: "29-11-2026 08:00", WaktuTutupLbl: "29-11-2026 16:00", SaldoAwal: 100000, TotalTunai: 50000, HasKasAkhir: true, KasAkhirVal: 150000, SelisihKasVal: 0, StatusLabel: "Tutup", BadgeClass: "sw-badge-neutral"},
+			},
+		})
+		if recShift.Code != http.StatusOK || !strings.Contains(recShift.Body.String(), "bertugas_kasir") || strings.Contains(recShift.Body.String(), "—") {
+			t.Fatalf("pos/shift render failed (status %d)", recShift.Code)
 		}
 	})
 }

@@ -21,8 +21,10 @@ import (
 	"github.com/minouse3/sistem-apotek/internal/laporan"
 	"github.com/minouse3/sistem-apotek/internal/middleware"
 	"github.com/minouse3/sistem-apotek/internal/obat"
+	"github.com/minouse3/sistem-apotek/internal/opname"
 	"github.com/minouse3/sistem-apotek/internal/penerimaan"
 	"github.com/minouse3/sistem-apotek/internal/pos"
+	"github.com/minouse3/sistem-apotek/internal/retur"
 	"github.com/minouse3/sistem-apotek/internal/view"
 )
 
@@ -51,6 +53,13 @@ var appTemplates = []string{
 	"templates/pos/kasir.html",
 	"templates/pos/riwayat.html",
 	"templates/pos/struk.html",
+	"templates/pos/shift.html",
+	"templates/retur/daftar.html",
+	"templates/retur/baru.html",
+	"templates/retur/detail.html",
+	"templates/opname/daftar.html",
+	"templates/opname/hitung.html",
+	"templates/opname/detail.html",
 }
 
 func main() {
@@ -94,10 +103,14 @@ func run() error {
 	}
 
 	accounts := auth.New(pool, loginTmpl.Lookup("login.html"), os.Getenv("APP_ENV") == "production")
+	shifts := auth.NewShiftService(pool)
 	laporanHandler := laporan.NewHandler(pool, renderer)
 	obatHandler := obat.NewHandler(pool, renderer)
 	penerimaanHandler := penerimaan.NewHandler(pool, renderer)
 	posHandler := pos.NewHandler(pool, renderer)
+	shiftHandler := pos.NewShiftHandler(shifts, renderer)
+	returHandler := retur.NewHandler(pool, renderer)
+	opnameHandler := opname.NewHandler(pool, renderer)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login", accounts.LoginPage)
@@ -123,6 +136,9 @@ func run() error {
 	obatHandler.Register(mux, accounts)
 	penerimaanHandler.Register(mux, accounts)
 	posHandler.Register(mux, accounts)
+	shiftHandler.Register(mux, accounts)
+	returHandler.Register(mux, accounts)
+	opnameHandler.Register(mux, accounts)
 
 	origin := http.NewCrossOriginProtection()
 	origin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

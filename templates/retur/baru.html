@@ -1,0 +1,137 @@
+{{define "content"}}
+{{if .FormError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.FormError}}</p>{{end}}
+{{if .ListError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ListError}}</p>{{end}}
+
+<div class="sw-page-header">
+  <div class="d-flex align-items-center gap-3">
+    <a class="sw-icon-btn" href="/retur" aria-label="Kembali ke Retur Penjualan" title="Kembali">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-left"></use></svg>
+    </a>
+    <h1 class="sw-page-title">Ajukan Retur Penjualan</h1>
+  </div>
+</div>
+
+{{if .SelectedSale}}
+<section class="sw-panel mb-4">
+  <div class="sw-panel-header">
+    <h2 class="sw-section-title">Struk {{.SelectedSale.NomorTransaksi}}</h2>
+    <a class="sw-link" href="/retur/baru">Pilih transaksi lain</a>
+  </div>
+  <dl class="sw-info-grid">
+    <div><dt>Waktu Transaksi</dt><dd class="sw-num">{{.SelectedSale.TanggalLabel}} WIB</dd></div>
+    <div><dt>Kasir</dt><dd>{{.SelectedSale.NamaKasir}}</dd></div>
+    <div><dt>Metode Bayar</dt><dd>{{.SelectedSale.MetodePembayaran}}</dd></div>
+    <div><dt>Total Belanja</dt><dd class="sw-num fw-semibold">{{rupiahInt .SelectedSale.TotalPenjualan}}</dd></div>
+  </dl>
+</section>
+
+<section class="sw-panel">
+  <div class="sw-panel-header">
+    <h2 class="sw-section-title">Inspeksi Fisik &amp; Jumlah Retur</h2>
+  </div>
+  <form method="post" action="/retur" novalidate>
+    <input type="hidden" name="id_penjualan" value="{{.SelectedSale.IDPenjualan}}">
+    <div class="d-flex flex-column gap-3">
+      {{range .SelectedSale.Lines}}
+      {{$val := index $.LineValues .IDDetail}}
+      <fieldset class="sw-fieldset">
+        <input type="hidden" name="detail_id" value="{{.IDDetail}}">
+        <div class="sw-fieldset-head">
+          <legend>{{.NamaObat}} · Batch {{.NomorBatch}} (ED {{.ExpiryDate}})</legend>
+          <span class="sw-meta sw-num">Sisa dapat diretur: <strong>{{angkaInt .SisaRetur}} {{.SatuanDasar}}</strong> dari {{angkaInt .JumlahTerjual}} {{.SatuanDasar}}</span>
+        </div>
+        {{if gt .SisaRetur 0}}
+        <div class="row g-2">
+          <div class="col-6 col-lg-2">
+            <label class="sw-label" for="qty_{{.IDDetail}}">Jumlah ({{.SatuanDasar}})</label>
+            <input class="form-control sw-num" id="qty_{{.IDDetail}}" name="qty_{{.IDDetail}}" type="number" min="0" max="{{.SisaRetur}}" step="1" value="{{$val.Qty}}" placeholder="0">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="sw-label" for="kondisi_{{.IDDetail}}">Kondisi fisik</label>
+            <select class="form-select" id="kondisi_{{.IDDetail}}" name="kondisi_{{.IDDetail}}">
+              <option value="SEGEL_UTUH"{{if eq $val.Kondisi "SEGEL_UTUH"}} selected{{end}}>Segel utuh</option>
+              <option value="RUSAK"{{if eq $val.Kondisi "RUSAK"}} selected{{end}}>Kemasan rusak</option>
+              <option value="KEDALUWARSA"{{if eq $val.Kondisi "KEDALUWARSA"}} selected{{end}}>Kedaluwarsa / hampir ED</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-3">
+            <label class="sw-label" for="status_stok_{{.IDDetail}}">Status stok</label>
+            <select class="form-select" id="status_stok_{{.IDDetail}}" name="status_stok_{{.IDDetail}}">
+              <option value="MASUK_STOK"{{if eq $val.Status "MASUK_STOK"}} selected{{end}}>Masuk stok (jika utuh)</option>
+              <option value="TIDAK_MASUK_STOK"{{if eq $val.Status "TIDAK_MASUK_STOK"}} selected{{end}}>Tidak masuk stok</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="sw-label" for="alasan_{{.IDDetail}}">Alasan retur</label>
+            <input class="form-control" id="alasan_{{.IDDetail}}" name="alasan_{{.IDDetail}}" maxlength="1000" value="{{$val.Alasan}}" placeholder="Wajib diisi jika jumlah &gt; 0">
+          </div>
+        </div>
+        {{else}}
+        <p class="sw-meta mb-0">Seluruh unit pada batch ini sudah diretur atau sedang menunggu persetujuan.</p>
+        {{end}}
+      </fieldset>
+      {{end}}
+    </div>
+
+    <div class="sw-form-actions">
+      <button type="submit" class="sw-btn sw-btn-primary">Kirim Pengajuan Retur</button>
+      <a href="/retur" class="sw-btn sw-btn-secondary">Batal</a>
+    </div>
+  </form>
+</section>
+{{else}}
+<section class="sw-panel">
+  <div class="sw-panel-header">
+    <h2 class="sw-section-title">Pilih Transaksi (3 Hari Terakhir)</h2>
+  </div>
+  <form method="get" action="/retur/baru" class="row g-2 mb-3 align-items-end">
+    <div class="col-12 col-md-8 col-lg-5">
+      <label class="sw-label" for="retur-sale-q">Cari nomor transaksi atau kasir</label>
+      <input class="form-control" id="retur-sale-q" name="q" type="search" value="{{.Keyword}}" placeholder="TRX-...">
+    </div>
+    <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+      <button type="submit" class="sw-btn sw-btn-primary flex-grow-1">
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-magnifying-glass"></use></svg>
+        <span>Cari</span>
+      </button>
+      <a href="/retur/baru" class="sw-icon-btn" aria-label="Reset pencarian" title="Reset pencarian">
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-counter-clockwise"></use></svg>
+      </a>
+    </div>
+  </form>
+
+  <div class="sw-table-wrap">
+    <table class="sw-table">
+      <thead>
+        <tr>
+          <th scope="col">No. Transaksi</th>
+          <th scope="col">Waktu</th>
+          <th scope="col">Kasir</th>
+          <th scope="col">Metode</th>
+          <th scope="col" class="text-end">Total</th>
+          <th scope="col" class="text-end">Pilih</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Sales}}
+        <tr>
+          <td class="sw-num fw-semibold text-nowrap">{{.NomorTransaksi}}</td>
+          <td class="sw-num text-nowrap">{{.TanggalLabel}}</td>
+          <td>{{.NamaKasir}}</td>
+          <td class="text-nowrap">{{.MetodePembayaran}}</td>
+          <td class="text-end sw-num fw-semibold text-nowrap">{{rupiahInt .TotalPenjualan}}</td>
+          <td class="text-end">
+            <a href="/retur/baru?penjualan={{.IDPenjualan}}" class="sw-btn sw-btn-secondary sw-btn-sm">Pilih</a>
+          </td>
+        </tr>
+        {{else}}
+        <tr>
+          <td colspan="6" class="text-center py-4 sw-meta">Tidak ada transaksi selesai dalam 3 hari terakhir.</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
+{{end}}

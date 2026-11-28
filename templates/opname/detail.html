@@ -1,0 +1,134 @@
+{{define "content"}}
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if and .ActionError (not (and .IsOwner (eq .Session.Status "MENUNGGU_PERSETUJUAN")))}}
+<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ActionError}}</p>
+{{end}}
+
+<div class="sw-page-header">
+  <div class="d-flex align-items-center gap-3">
+    <a class="sw-icon-btn" href="/opname" aria-label="Kembali ke Stock Opname" title="Kembali">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-left"></use></svg>
+    </a>
+    <div>
+      <h1 class="sw-page-title">Opname {{.Session.NomorSesi}}</h1>
+      <p class="sw-page-subtitle sw-num">{{.Session.TanggalLabel}}</p>
+    </div>
+  </div>
+  <div class="sw-header-actions">
+    {{if eq .Session.Status "DRAFT"}}
+    <a href="/opname/{{.Session.IDStockOpname}}/hitung" class="sw-btn sw-btn-primary">Lanjut Hitung</a>
+    {{end}}
+    <span class="sw-badge {{.Session.BadgeClass}}">{{.Session.StatusLabel}}</span>
+  </div>
+</div>
+
+<section class="sw-panel mb-4">
+  <dl class="sw-info-grid">
+    <div><dt>Nomor Sesi</dt><dd class="sw-num fw-semibold">{{.Session.NomorSesi}}</dd></div>
+    <div><dt>Tanggal</dt><dd class="sw-num">{{.Session.TanggalLabel}}</dd></div>
+    <div><dt>Dibuka Oleh</dt><dd>{{.Session.NamaPembuat}}</dd></div>
+    {{if .Session.NamaPenyetuju}}
+    <div><dt>Diproses Oleh</dt><dd>{{.Session.NamaPenyetuju}} ({{.Session.WaktuPersetujuanLbl}} WIB)</dd></div>
+    {{end}}
+    {{if .Session.CatatanPenyetuju}}
+    <div class="sw-info-wide"><dt>Catatan Pemilik</dt><dd>{{.Session.CatatanPenyetuju}}</dd></div>
+    {{end}}
+  </dl>
+</section>
+
+<section class="sw-panel mb-4">
+  <div class="sw-panel-header">
+    <h2 class="sw-section-title">{{if .Session.ShowOwnerReview}}Tinjauan Selisih Pemilik{{else}}Catatan Hitung Fisik{{end}}</h2>
+  </div>
+
+  <div class="sw-table-wrap">
+    <table class="sw-table">
+      <thead>
+        <tr>
+          <th scope="col">Obat &amp; Rak</th>
+          <th scope="col">No. Batch</th>
+          {{if .Session.ShowOwnerReview}}
+          <th scope="col" class="text-end">Stok Sistem</th>
+          <th scope="col" class="text-end">Stok Fisik</th>
+          <th scope="col" class="text-end">Selisih</th>
+          <th scope="col" class="text-end">Stok Kini</th>
+          {{else}}
+          <th scope="col" class="text-end">Stok Fisik</th>
+          {{end}}
+          <th scope="col">Revisi</th>
+          <th scope="col">Alasan Selisih</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{if .Session.ShowOwnerReview}}
+          {{range .Session.OwnerRows}}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{.NamaObat}}</div>
+              <div class="sw-meta sw-num">{{.KodeObat}} · {{.LokasiRak}}</div>
+            </td>
+            <td class="sw-num text-nowrap">
+              <div>{{.NomorBatch}}</div>
+              <div class="sw-meta">ED {{.ExpiryDate}}</div>
+            </td>
+            <td class="text-end sw-num text-nowrap">{{angkaInt .StokSistem}} {{.SatuanDasar}}</td>
+            <td class="text-end sw-num fw-semibold text-nowrap">{{angkaInt .StokFisik}} {{.SatuanDasar}}</td>
+            <td class="text-end sw-num fw-semibold text-nowrap {{if lt .SelisihStok 0}}sw-text-rose{{else if gt .SelisihStok 0}}sw-text-sage{{end}}">{{signed .SelisihStok}}</td>
+            <td class="text-end sw-num text-nowrap">{{angkaInt .StokSaatIni}} {{.SatuanDasar}}</td>
+            <td class="sw-num text-nowrap">Rev {{.UrutanPenghitungan}}</td>
+            <td>{{if .AlasanSelisih}}{{.AlasanSelisih}}{{else}}<span class="sw-meta">-</span>{{end}}</td>
+          </tr>
+          {{else}}
+          <tr>
+            <td colspan="8" class="text-center py-4 sw-meta">Belum ada hasil hitung pada sesi ini.</td>
+          </tr>
+          {{end}}
+        {{else}}
+          {{range .Session.BlindRows}}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{.NamaObat}}</div>
+              <div class="sw-meta sw-num">{{.KodeObat}} · {{.LokasiRak}}</div>
+            </td>
+            <td class="sw-num text-nowrap">
+              <div>{{.NomorBatch}}</div>
+              <div class="sw-meta">ED {{.ExpiryDate}}</div>
+            </td>
+            <td class="text-end sw-num fw-semibold text-nowrap">{{angkaInt .StokFisik}} {{.SatuanDasar}}</td>
+            <td class="sw-num text-nowrap">Rev {{.UrutanPenghitungan}}</td>
+            <td>{{if .AlasanSelisih}}{{.AlasanSelisih}}{{else}}<span class="sw-meta">-</span>{{end}}</td>
+          </tr>
+          {{else}}
+          <tr>
+            <td colspan="5" class="text-center py-4 sw-meta">Belum ada hasil hitung pada sesi ini.</td>
+          </tr>
+          {{end}}
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{if and .IsOwner (eq .Session.Status "MENUNGGU_PERSETUJUAN")}}
+<section class="sw-panel sw-form-panel" aria-labelledby="opname-approval-title">
+  <div class="sw-panel-header">
+    <h2 id="opname-approval-title" class="sw-section-title">Persetujuan Penyesuaian</h2>
+  </div>
+  <form method="post" action="/opname/{{.Session.IDStockOpname}}/approve" novalidate>
+    <label class="sw-label" for="opname-owner-note">Catatan pemilik <span class="sw-label-note">(wajib diisi saat menolak)</span></label>
+    <textarea
+      class="form-control{{if .ActionError}} is-invalid{{end}}"
+      id="opname-owner-note"
+      name="catatan_penyetuju"
+      rows="3"
+      maxlength="1000"
+      {{if .ActionError}}aria-invalid="true" aria-describedby="opname-owner-note-error"{{end}}>{{.NoteValue}}</textarea>
+    {{if .ActionError}}<p class="sw-field-error" id="opname-owner-note-error" role="alert">{{.ActionError}}</p>{{end}}
+    <div class="sw-form-actions">
+      <button type="submit" class="sw-btn sw-btn-primary">Setujui &amp; Terapkan Selisih</button>
+      <button type="submit" formaction="/opname/{{.Session.IDStockOpname}}/reject" class="sw-btn sw-btn-danger-outline">Tolak untuk Hitung Ulang</button>
+    </div>
+  </form>
+</section>
+{{end}}
+{{end}}

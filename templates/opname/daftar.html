@@ -1,0 +1,67 @@
+{{define "content"}}
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if .FilterError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.FilterError}}</p>{{end}}
+
+<div class="sw-page-header">
+  <h1 class="sw-page-title">Stock Opname</h1>
+  <div class="sw-header-actions">
+    <form method="post" action="/opname" class="m-0">
+      <button type="submit" class="sw-btn sw-btn-primary">
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
+        <span>Buka Sesi Opname</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<section class="sw-panel">
+  <div class="sw-panel-header">
+    <div class="sw-filter-bar" role="navigation" aria-label="Filter status opname">
+      <a href="/opname" class="sw-filter-pill{{if eq .StatusFilter ""}} is-active{{end}}">Semua</a>
+      <a href="/opname?status=DRAFT" class="sw-filter-pill{{if eq .StatusFilter "DRAFT"}} is-active{{end}}">Draft</a>
+      <a href="/opname?status=MENUNGGU_PERSETUJUAN" class="sw-filter-pill{{if eq .StatusFilter "MENUNGGU_PERSETUJUAN"}} is-active{{end}}">Menunggu Persetujuan</a>
+      <a href="/opname?status=SELESAI" class="sw-filter-pill{{if eq .StatusFilter "SELESAI"}} is-active{{end}}">Selesai</a>
+      <a href="/opname?status=DITOLAK" class="sw-filter-pill{{if eq .StatusFilter "DITOLAK"}} is-active{{end}}">Ditolak</a>
+    </div>
+  </div>
+
+  <div class="sw-table-wrap">
+    <table class="sw-table">
+      <thead>
+        <tr>
+          <th scope="col">No. Sesi</th>
+          <th scope="col">Tanggal</th>
+          <th scope="col">Dibuka Oleh</th>
+          <th scope="col" class="text-end">Batch Dihitung</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-end">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Sessions}}
+        <tr>
+          <td class="sw-num fw-semibold text-nowrap">{{.NomorSesi}}</td>
+          <td class="sw-num text-nowrap">{{.TanggalLabel}}</td>
+          <td>{{.NamaPembuat}}</td>
+          <td class="text-end sw-num text-nowrap">{{angkaInt .JumlahBatch}} batch</td>
+          <td><span class="sw-badge {{.BadgeClass}}">{{.StatusLabel}}</span></td>
+          <td class="text-end">
+            {{if eq .Status "DRAFT"}}
+            <a href="/opname/{{.IDStockOpname}}/hitung" class="sw-btn sw-btn-secondary sw-btn-sm">Lanjut Hitung</a>
+            {{else}}
+            <a href="/opname/{{.IDStockOpname}}" class="sw-icon-btn sw-icon-btn-sm" aria-label="Lihat sesi {{.NomorSesi}}" title="Lihat detail">
+              <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-right"></use></svg>
+            </a>
+            {{end}}
+          </td>
+        </tr>
+        {{else}}
+        <tr>
+          <td colspan="6" class="text-center py-4 sw-meta">Belum ada sesi stock opname.</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}

@@ -33,12 +33,30 @@
         <span>Riwayat Transaksi</span>
       </a>
     </li>
+    <li>
+      <a href="/retur" class="sw-nav-link{{if eq .Active "retur"}} is-active{{end}}"{{if eq .Active "retur"}} aria-current="page"{{end}}>
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-u-up-left"></use></svg>
+        <span>Retur Penjualan</span>
+      </a>
+    </li>
+    <li>
+      <a href="/shift" class="sw-nav-link{{if eq .Active "shift"}} is-active{{end}}"{{if eq .Active "shift"}} aria-current="page"{{end}}>
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-wallet"></use></svg>
+        <span>Shift Kasir</span>
+      </a>
+    </li>
     {{end}}
     {{if or (eq .Role "pemilik") (eq .Role "staf")}}
     <li>
       <a href="/penerimaan" class="sw-nav-link{{if eq .Active "penerimaan"}} is-active{{end}}"{{if eq .Active "penerimaan"}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clipboard-text"></use></svg>
         <span>Penerimaan</span>
+      </a>
+    </li>
+    <li>
+      <a href="/opname" class="sw-nav-link{{if eq .Active "opname"}} is-active{{end}}"{{if eq .Active "opname"}} aria-current="page"{{end}}>
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-list-checks"></use></svg>
+        <span>Stock Opname</span>
       </a>
     </li>
     {{end}}
