@@ -13,7 +13,7 @@ Web application for pharmacy inventory control, PBF supplier receiving, automati
 
 - Sign in at `/login` and sign out via `POST /logout`.
 - Dashboard and reporting pages are available at `/` (Beranda), `/laporan/stok` (batch stock and owner-only valuation/CSV), `/laporan/hampir-ed` (3-zone expiry tracking), `/laporan/batch/{id}` (batch mutation audit), and `/laporan/laba-kotor` (gross profit and CSV export, `pemilik` only).
-- `migrations/001_init_schema.sql` defines all 19 PostgreSQL tables and seeds the three roles and one demo owner. `migrations/002_seed_satuan.sql` seeds the default units (tablet, strip, box, and others).
+- `migrations/001_init_schema.sql` defines all 19 PostgreSQL tables and seeds the three roles and demo owner. `migrations/002_seed_satuan.sql` seeds the default units, and `migrations/003_seed_sample_data.sql` seeds realistic demo data (staff/cashier accounts, PBFs, medicines, 3-zone batches, POS sales, shift, pending return, and pending opname).
 - Master data pages are available at `/obat` (medicines, packaging units, conversions, and selling prices), `/satuan` (add and rename units, `staf` and `pemilik`), `/pbf` (PBF distributors, `staf` and `pemilik`), `/karyawan` (employee accounts, `pemilik` only), and `/akun` (own profile and password change, all roles).
 - PBF batch receiving is available at `/penerimaan` (`staf` and `pemilik`, with persisted prices/totals and invoice cancellation restricted to `pemilik`).
 - POS checkout with automatic FEFO, receipt history, printable receipts, and void workflows are available at `/pos`, `/pos/riwayat`, and `/pos/struk/{id}` (`kasir` and `pemilik`, with HPP/gross profit omitted for `kasir`).
@@ -58,17 +58,29 @@ Set `APP_HOST_PORT` to change the URL on your machine. The app still listens on 
 
 Compose applies every file in `migrations/` in name order on the first database start with an empty volume. For a manually provisioned PostgreSQL 17 database, apply the SQL yourself and set `DB_DSN` to that database before running Go.
 
-### Local demo account
+### 3. Deploy with Dokploy
 
-- Username: `pemilik`
-- Password: `SumberWaras-Demo-2026!`
+Use `docker-compose.dokploy.yml` as the **Compose Path** in Dokploy:
 
-Open `/login` and use these public credentials only with a local demo database. The `kasir` and `staf` roles have no default accounts. Use `APP_ENV=development` for local HTTP; production mode requires HTTPS for the session cookie.
+- Set **Environment Variables** in Dokploy: `POSTGRES_PASSWORD`, `SESSION_SECRET`, and optionally `POSTGRES_USER` / `POSTGRES_DB` (`APP_ENV` defaults to `production`).
+- Add a **Domain** pointing to service `app`, container port `8080` (Traefik terminates HTTPS over `dokploy-network`, while PostgreSQL stays private on the internal network).
+- On a fresh volume, PostgreSQL automatically runs `migrations/001_init_schema.sql`, `002_seed_satuan.sql`, and `003_seed_sample_data.sql`.
 
-If your local database volume already exists, Compose will not rerun initialization. To keep your data, apply only the two seed `INSERT` statements at the end of [`001_init_schema.sql`](migrations/001_init_schema.sql) and any newer migration files to that database. They leave existing rows with the same names unchanged. For example:
+### Local demo accounts
+
+All demo accounts share the same public demo password (`SumberWaras-Demo-2026!`) and are intended only for local or demo deployments:
+
+- `pemilik` (Pemilik Demo)
+- `staf` (Budi Santoso, Staf Demo)
+- `kasir1` (Siti Rahma, Kasir Demo 1)
+- `kasir2` (Rina Putri, Kasir Demo 2)
+
+Use `APP_ENV=development` for local HTTP; production mode requires HTTPS for the session cookie.
+
+If your local database volume already exists, Compose will not rerun initialization. To load the units and demo sample data into an existing database without recreating the volume, run:
 
 ```sh
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/002_seed_satuan.sql'
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/002_seed_satuan.sql -f /docker-entrypoint-initdb.d/003_seed_sample_data.sql'
 ```
 
 ### Protect module routes
