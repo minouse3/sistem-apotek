@@ -41,7 +41,7 @@ func GetGrossProfit(
 	keyword string,
 ) (GrossProfitReport, error) {
 	var report GrossProfitReport
-	keyword = strings.TrimSpace(keyword)
+	keyword = escapeLike(strings.TrimSpace(keyword))
 
 	query := `
 		WITH penjualan_periode AS (
@@ -53,7 +53,7 @@ func GetGrossProfit(
 			WHERE status = 'SELESAI'
 			  AND tanggal_penjualan >= $1::date
 			  AND tanggal_penjualan < ($2::date + INTERVAL '1 day')
-			  AND ($3 = '' OR nomor_transaksi ILIKE '%' || $3 || '%')
+			  AND ($3 = '' OR nomor_transaksi ILIKE '%' || $3 || '%' ESCAPE '\')
 		),
 		total_retur AS (
 			SELECT
@@ -122,7 +122,7 @@ func GetGrossProfitTransactions(
 	tanggalAkhir string,
 	keyword string,
 ) ([]GrossProfitTransaction, error) {
-	keyword = strings.TrimSpace(keyword)
+	keyword = escapeLike(strings.TrimSpace(keyword))
 
 	query := `
 		WITH penjualan_periode AS (
@@ -139,7 +139,7 @@ func GetGrossProfitTransactions(
 			WHERE p.status = 'SELESAI'
 			  AND p.tanggal_penjualan >= $1::date
 			  AND p.tanggal_penjualan < ($2::date + INTERVAL '1 day')
-			  AND ($3 = '' OR p.nomor_transaksi ILIKE '%' || $3 || '%')
+			  AND ($3 = '' OR p.nomor_transaksi ILIKE '%' || $3 || '%' ESCAPE '\')
 		),
 		total_retur AS (
 			SELECT

@@ -111,3 +111,7 @@ func safeCSVCell(value string) string {
 	}
 	return value
 }
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}

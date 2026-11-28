@@ -83,10 +83,10 @@ func GetRackLocations(ctx context.Context, pool *pgxpool.Pool) ([]string, error)
 const batchFilterWhereSQL = `
 	WHERE
 		($1 = '' OR
-		 o.kode_obat ILIKE '%' || $1 || '%' OR
-		 o.nama_obat ILIKE '%' || $1 || '%' OR
-		 b.nomor_batch ILIKE '%' || $1 || '%' OR
-		 o.lokasi_rak ILIKE '%' || $1 || '%')
+		 o.kode_obat ILIKE '%' || $1 || '%' ESCAPE '\' OR
+		 o.nama_obat ILIKE '%' || $1 || '%' ESCAPE '\' OR
+		 b.nomor_batch ILIKE '%' || $1 || '%' ESCAPE '\' OR
+		 o.lokasi_rak ILIKE '%' || $1 || '%' ESCAPE '\')
 		AND ($2 = '' OR o.lokasi_rak = $2)
 		AND (
 			$3 = '' OR
@@ -125,7 +125,7 @@ func GetBatchStock(ctx context.Context, pool *pgxpool.Pool, filter StockFilter) 
 	rows, err := pool.Query(
 		ctx,
 		query,
-		strings.TrimSpace(filter.Keyword),
+		escapeLike(strings.TrimSpace(filter.Keyword)),
 		strings.TrimSpace(filter.Rak),
 		strings.TrimSpace(filter.Zona),
 		strings.TrimSpace(filter.Status),
@@ -185,7 +185,7 @@ func GetOwnerBatchStock(ctx context.Context, pool *pgxpool.Pool, filter StockFil
 	rows, err := pool.Query(
 		ctx,
 		query,
-		strings.TrimSpace(filter.Keyword),
+		escapeLike(strings.TrimSpace(filter.Keyword)),
 		strings.TrimSpace(filter.Rak),
 		strings.TrimSpace(filter.Zona),
 		strings.TrimSpace(filter.Status),

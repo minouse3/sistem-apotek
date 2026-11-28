@@ -81,3 +81,9 @@ func TestParseStockFilter(t *testing.T) {
 		t.Fatal("expected error for unsupported zone")
 	}
 }
+
+func TestEscapeLike(t *testing.T) {
+	if got := escapeLike(`50%_a\b`); got != `50\%\_a\\b` {
+		t.Fatalf("escapeLike = %q, want %q", got, `50\%\_a\\b`)
+	}
+}
