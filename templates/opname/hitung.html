@@ -1,0 +1,94 @@
+{{define "content"}}
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if .PageError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.PageError}}</p>{{end}}
+
+<div class="sw-page-header">
+  <div class="d-flex align-items-center gap-3">
+    <a class="sw-icon-btn" href="/opname" aria-label="Kembali ke Stock Opname" title="Kembali">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-left"></use></svg>
+    </a>
+    <div>
+      <h1 class="sw-page-title">Hitung Fisik {{.Session.NomorSesi}}</h1>
+      <p class="sw-page-subtitle sw-num">{{.Session.TanggalLabel}} · {{angkaInt .Session.JumlahBatch}} batch tercatat</p>
+    </div>
+  </div>
+  <div class="sw-header-actions">
+    <form method="post" action="/opname/{{.Session.IDStockOpname}}/submit" class="m-0">
+      <button type="submit" class="sw-btn sw-btn-primary">Ajukan Persetujuan</button>
+    </form>
+  </div>
+</div>
+
+<section class="sw-panel">
+  <form method="get" action="/opname/{{.Session.IDStockOpname}}/hitung" class="row g-2 mb-3 align-items-end">
+    <div class="col-12 col-md-8 col-lg-5">
+      <label class="sw-label" for="opname-search">Cari obat, batch, atau rak</label>
+      <input class="form-control" id="opname-search" name="q" type="search" value="{{.Keyword}}" placeholder="Kode, nama obat, batch, atau rak">
+    </div>
+    <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+      <button type="submit" class="sw-btn sw-btn-primary flex-grow-1">
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-magnifying-glass"></use></svg>
+        <span>Cari</span>
+      </button>
+      <a href="/opname/{{.Session.IDStockOpname}}/hitung" class="sw-icon-btn" aria-label="Reset pencarian" title="Reset pencarian">
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-counter-clockwise"></use></svg>
+      </a>
+    </div>
+  </form>
+
+  <div class="d-flex flex-column gap-3">
+    {{range .Batches}}
+    {{$isErr := eq $.RowError.BatchID .IDBatch}}
+    <fieldset class="sw-fieldset">
+      <div class="sw-fieldset-head">
+        <legend>{{.NamaObat}} · Batch {{.NomorBatch}} (Rak {{.LokasiRak}} · ED {{.ExpiryDate}})</legend>
+        {{if .SudahDihitung}}
+        <span class="sw-badge sw-badge-sage sw-num">Tercatat ({{angkaInt .StokFisikTerakhir}} {{.SatuanDasar}} · Rev {{.UrutanTerakhir}})</span>
+        {{else}}
+        <span class="sw-badge sw-badge-neutral">Belum dihitung</span>
+        {{end}}
+      </div>
+      <form method="post" action="/opname/{{$.Session.IDStockOpname}}/hitung" class="row g-2 align-items-end" novalidate>
+        <input type="hidden" name="id_batch" value="{{.IDBatch}}">
+        <input type="hidden" name="checkpoint_mutasi" value="{{.CheckpointMutasi}}">
+        <input type="hidden" name="q" value="{{$.Keyword}}">
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="sw-label" for="fisik-{{.IDBatch}}">Stok fisik ({{.SatuanDasar}})</label>
+          <input
+            class="form-control sw-num{{if $isErr}} is-invalid{{end}}"
+            id="fisik-{{.IDBatch}}"
+            name="stok_fisik"
+            type="number"
+            min="0"
+            step="1"
+            inputmode="numeric"
+            required
+            value="{{if $isErr}}{{$.RowError.StokFisik}}{{else if .SudahDihitung}}{{.StokFisikTerakhir}}{{end}}"
+            {{if $isErr}}aria-invalid="true" aria-describedby="opname-err-{{.IDBatch}}"{{end}}>
+        </div>
+        <div class="col-12 col-md-6 col-lg-7">
+          <label class="sw-label" for="alasan-{{.IDBatch}}">Alasan selisih <span class="sw-label-note">(wajib bila berbeda dari catatan sistem)</span></label>
+          <input
+            class="form-control{{if $isErr}} is-invalid{{end}}"
+            id="alasan-{{.IDBatch}}"
+            name="alasan_selisih"
+            maxlength="1000"
+            value="{{if $isErr}}{{$.RowError.Alasan}}{{else}}{{.AlasanTerakhir}}{{end}}"
+            placeholder="Opsional jika hasil sama">
+        </div>
+        <div class="col-6 col-md-3 col-lg-3">
+          <button type="submit" class="sw-btn sw-btn-secondary w-100">Simpan Hitungan</button>
+        </div>
+        {{if $isErr}}
+        <div class="col-12">
+          <p class="sw-field-error" id="opname-err-{{.IDBatch}}" role="alert">{{$.RowError.Message}}</p>
+        </div>
+        {{end}}
+      </form>
+    </fieldset>
+    {{else}}
+    <p class="text-center py-4 sw-meta mb-0">Tidak ada batch yang cocok dengan pencarian.</p>
+    {{end}}
+  </div>
+</section>
+{{end}}

@@ -1,0 +1,98 @@
+{{define "content"}}
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if and .ActionError (not (and .IsOwner (eq .Return.Status "MENUNGGU_PERSETUJUAN")))}}
+<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ActionError}}</p>
+{{end}}
+
+<div class="sw-page-header">
+  <div class="d-flex align-items-center gap-3">
+    <a class="sw-icon-btn" href="/retur" aria-label="Kembali ke Retur Penjualan" title="Kembali">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-left"></use></svg>
+    </a>
+    <div>
+      <h1 class="sw-page-title">Retur {{.Return.NomorRetur}}</h1>
+      <p class="sw-page-subtitle sw-num">Struk <a class="sw-link" href="/pos/struk/{{.Return.IDPenjualan}}">{{.Return.NomorTransaksi}}</a></p>
+    </div>
+  </div>
+  <span class="sw-badge {{.Return.BadgeClass}}">{{.Return.StatusLabel}}</span>
+</div>
+
+<section class="sw-panel mb-4">
+  <dl class="sw-info-grid">
+    <div><dt>Waktu Pengajuan</dt><dd class="sw-num">{{.Return.TanggalReturLabel}} WIB</dd></div>
+    <div><dt>Pengaju</dt><dd>{{.Return.NamaPengaju}}</dd></div>
+    <div><dt>Total Pengembalian</dt><dd class="sw-num fw-semibold">{{rupiahInt .Return.TotalPengembalian}}</dd></div>
+    {{if .Return.NamaPenyetuju}}
+    <div><dt>Diproses Oleh</dt><dd>{{.Return.NamaPenyetuju}} ({{.Return.WaktuSelesaiLabel}} WIB)</dd></div>
+    {{end}}
+    {{if .Return.CatatanPenyetuju}}
+    <div class="sw-info-wide"><dt>Catatan Pemilik</dt><dd>{{.Return.CatatanPenyetuju}}</dd></div>
+    {{end}}
+  </dl>
+</section>
+
+<section class="sw-panel mb-4">
+  <div class="sw-panel-header">
+    <h2 class="sw-section-title">Rincian Obat Diretur</h2>
+  </div>
+  <div class="sw-table-wrap">
+    <table class="sw-table">
+      <thead>
+        <tr>
+          <th scope="col">Obat</th>
+          <th scope="col">No. Batch</th>
+          <th scope="col" class="text-end">Jumlah</th>
+          <th scope="col">Kondisi</th>
+          <th scope="col">Status Stok</th>
+          <th scope="col">Alasan</th>
+          <th scope="col" class="text-end">Refund</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Return.Lines}}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{.NamaObat}}</div>
+            <div class="sw-meta sw-num">{{.KodeObat}}</div>
+          </td>
+          <td class="sw-num text-nowrap">
+            <div>{{.NomorBatch}}</div>
+            <div class="sw-meta">ED {{.ExpiryDate}}</div>
+          </td>
+          <td class="text-end sw-num fw-semibold text-nowrap">{{angkaInt .JumlahDasar}} {{.SatuanDasar}}</td>
+          <td class="text-nowrap">{{.KondisiLabel}}</td>
+          <td>
+            <span class="sw-badge {{if eq .StatusStok "MASUK_STOK"}}sw-badge-sage{{else}}sw-badge-neutral{{end}}">{{.StatusStokLabel}}</span>
+          </td>
+          <td>{{.AlasanRetur}}</td>
+          <td class="text-end sw-num fw-semibold text-nowrap">{{rupiahInt .SubtotalPengembalian}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{if and .IsOwner (eq .Return.Status "MENUNGGU_PERSETUJUAN")}}
+<section class="sw-panel sw-form-panel" aria-labelledby="retur-approval-title">
+  <div class="sw-panel-header">
+    <h2 id="retur-approval-title" class="sw-section-title">Persetujuan Pemilik</h2>
+  </div>
+  <form method="post" action="/retur/{{.Return.IDRetur}}/approve" novalidate>
+    <label class="sw-label" for="retur-owner-note">Catatan penyetuju <span class="sw-label-note">(wajib diisi saat menolak)</span></label>
+    <textarea
+      class="form-control{{if .ActionError}} is-invalid{{end}}"
+      id="retur-owner-note"
+      name="catatan_penyetuju"
+      rows="3"
+      maxlength="1000"
+      {{if .ActionError}}aria-invalid="true" aria-describedby="retur-owner-note-error"{{end}}>{{.NoteValue}}</textarea>
+    {{if .ActionError}}<p class="sw-field-error" id="retur-owner-note-error" role="alert">{{.ActionError}}</p>{{end}}
+    <div class="sw-form-actions">
+      <button type="submit" class="sw-btn sw-btn-primary">Setujui Pengembalian</button>
+      <button type="submit" formaction="/retur/{{.Return.IDRetur}}/reject" class="sw-btn sw-btn-danger-outline">Tolak Retur</button>
+    </div>
+  </form>
+</section>
+{{end}}
+{{end}}

@@ -15,6 +15,11 @@
     </div>
   </div>
   <div class="sw-header-actions">
+    {{if eq .Receipt.Status "SELESAI"}}
+    <a href="/retur/baru?penjualan={{.Receipt.IDPenjualan}}" class="sw-icon-btn" aria-label="Ajukan retur untuk struk ini" title="Ajukan retur">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-u-up-left"></use></svg>
+    </a>
+    {{end}}
     <button type="button" class="sw-icon-btn" data-print-page aria-label="Cetak struk" title="Cetak struk">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-printer"></use></svg>
     </button>

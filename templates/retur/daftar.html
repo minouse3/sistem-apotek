@@ -1,0 +1,78 @@
+{{define "content"}}
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if .FilterError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.FilterError}}</p>{{end}}
+
+<div class="sw-page-header">
+  <h1 class="sw-page-title">Retur Penjualan</h1>
+  <div class="sw-header-actions">
+    <a href="/retur/baru" class="sw-btn sw-btn-primary">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
+      <span>Ajukan Retur</span>
+    </a>
+  </div>
+</div>
+
+<section class="sw-panel">
+  <form method="get" action="/retur" class="row g-2 mb-3 align-items-end">
+    <div class="col-12 col-md-6 col-lg-5">
+      <label class="sw-label" for="retur-q">Cari nomor retur, struk, atau kasir</label>
+      <input class="form-control" id="retur-q" name="q" type="search" value="{{.Filter.Keyword}}" placeholder="RTR-... atau TRX-...">
+    </div>
+    <div class="col-6 col-md-3 col-lg-3">
+      <label class="sw-label" for="retur-status">Status</label>
+      <select class="form-select" id="retur-status" name="status">
+        <option value="">Semua status</option>
+        <option value="MENUNGGU_PERSETUJUAN"{{if eq .Filter.Status "MENUNGGU_PERSETUJUAN"}} selected{{end}}>Menunggu Persetujuan</option>
+        <option value="DISETUJUI"{{if eq .Filter.Status "DISETUJUI"}} selected{{end}}>Disetujui</option>
+        <option value="DITOLAK"{{if eq .Filter.Status "DITOLAK"}} selected{{end}}>Ditolak</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3 col-lg-2 d-flex gap-2">
+      <button type="submit" class="sw-btn sw-btn-primary flex-grow-1">
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-magnifying-glass"></use></svg>
+        <span>Filter</span>
+      </button>
+      <a href="/retur" class="sw-icon-btn" aria-label="Reset filter" title="Reset filter">
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-counter-clockwise"></use></svg>
+      </a>
+    </div>
+  </form>
+
+  <div class="sw-table-wrap">
+    <table class="sw-table">
+      <thead>
+        <tr>
+          <th scope="col">No. Retur</th>
+          <th scope="col">No. Transaksi</th>
+          <th scope="col">Waktu</th>
+          <th scope="col">Pengaju</th>
+          <th scope="col" class="text-end">Pengembalian</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-end">Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Returns}}
+        <tr>
+          <td class="sw-num fw-semibold text-nowrap">{{.NomorRetur}}</td>
+          <td class="sw-num text-nowrap"><a class="sw-link" href="/pos/struk/{{.IDPenjualan}}">{{.NomorTransaksi}}</a></td>
+          <td class="sw-num text-nowrap">{{.TanggalLabel}}</td>
+          <td>{{.NamaPengaju}}</td>
+          <td class="text-end sw-num fw-semibold text-nowrap">{{rupiahInt .TotalPengembalian}}</td>
+          <td><span class="sw-badge {{.BadgeClass}}">{{.StatusLabel}}</span></td>
+          <td class="text-end">
+            <a href="/retur/{{.IDRetur}}" class="sw-icon-btn sw-icon-btn-sm" aria-label="Lihat retur {{.NomorRetur}}" title="Lihat detail">
+              <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-right"></use></svg>
+            </a>
+          </td>
+        </tr>
+        {{else}}
+        <tr>
+          <td colspan="7" class="text-center py-4 sw-meta">Belum ada pengajuan retur penjualan.</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}

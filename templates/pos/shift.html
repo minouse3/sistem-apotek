@@ -1,0 +1,128 @@
+{{define "content"}}
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if .LoadError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.LoadError}}</p>{{end}}
+
+<div class="sw-page-header">
+  <h1 class="sw-page-title">Shift Kasir</h1>
+  <div class="sw-header-actions">
+    <a href="/pos" class="sw-btn sw-btn-primary">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-check-circle"></use></svg>
+      <span>Buka Kasir (POS)</span>
+    </a>
+  </div>
+</div>
+
+{{if .ActiveShift}}
+<section class="sw-panel mb-4" aria-labelledby="shift-active-title">
+  <div class="sw-panel-header">
+    <h2 id="shift-active-title" class="sw-section-title">Shift Aktif</h2>
+    <span class="sw-badge sw-badge-sage">Aktif</span>
+  </div>
+  <dl class="sw-info-grid mb-4">
+    <div><dt>Kasir Bertugas</dt><dd>{{.ActiveShift.NamaPengguna}}</dd></div>
+    <div><dt>Waktu Buka</dt><dd class="sw-num">{{.ActiveShift.WaktuBukaLabel}} WIB</dd></div>
+    <div><dt>Saldo Awal</dt><dd class="sw-num fw-semibold">{{rupiahInt .ActiveShift.SaldoAwal}}</dd></div>
+    <div><dt>Transaksi Shift</dt><dd class="sw-num">{{angkaInt .ActiveShift.JumlahTrx}} transaksi</dd></div>
+    <div><dt>Penjualan Tunai</dt><dd class="sw-num">{{rupiahInt .ActiveShift.TotalTunai}}</dd></div>
+    <div><dt>Penjualan QRIS / Debit</dt><dd class="sw-num">{{rupiahInt .ActiveShift.TotalNonTunai}}</dd></div>
+    <div><dt>Kas Diharapkan</dt><dd class="sw-num fw-semibold">{{rupiahInt .ActiveShift.KasDiharapkan}}</dd></div>
+  </dl>
+
+  <form method="post" action="/shift/{{.ActiveShift.IDShift}}/tutup" class="sw-form-panel" novalidate>
+    <label class="sw-label" for="shift-kas-akhir">Kas fisik akhir di laci (Rp)</label>
+    <input
+      class="form-control sw-num{{if .CloseError}} is-invalid{{end}}"
+      id="shift-kas-akhir"
+      name="kas_fisik_akhir"
+      type="number"
+      min="0"
+      step="1"
+      inputmode="numeric"
+      required
+      value="{{.KasInput}}"
+      placeholder="0"
+      {{if .CloseError}}aria-invalid="true" aria-describedby="shift-close-error"{{end}}>
+    {{if .CloseError}}<p class="sw-field-error" id="shift-close-error" role="alert">{{.CloseError}}</p>{{end}}
+    <div class="sw-form-actions">
+      <button type="submit" class="sw-btn sw-btn-danger-outline">Tutup Shift Kasir</button>
+    </div>
+  </form>
+</section>
+{{else}}
+<section class="sw-panel sw-form-panel mb-4" aria-labelledby="shift-open-title">
+  <div class="sw-panel-header">
+    <h2 id="shift-open-title" class="sw-section-title">Buka Shift Baru</h2>
+  </div>
+  <form method="post" action="/shift/buka" novalidate>
+    <div class="mb-3">
+      <label class="sw-label" for="shift-saldo-awal">Saldo kas awal di laci (Rp)</label>
+      <input
+        class="form-control sw-num{{if .OpenError}} is-invalid{{end}}"
+        id="shift-saldo-awal"
+        name="saldo_awal"
+        type="number"
+        min="0"
+        step="1"
+        inputmode="numeric"
+        required
+        value="{{if .SaldoInput}}{{.SaldoInput}}{{else}}0{{end}}"
+        {{if .OpenError}}aria-invalid="true" aria-describedby="shift-open-error"{{end}}>
+    </div>
+    {{if .IsOwner}}
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="checkbox" id="shift-owner-duty" name="bertugas_kasir">
+      <label class="form-check-label" for="shift-owner-duty">Saya sedang bertugas langsung sebagai kasir pada shift ini</label>
+    </div>
+    {{end}}
+    {{if .OpenError}}<p class="sw-field-error" id="shift-open-error" role="alert">{{.OpenError}}</p>{{end}}
+    <div class="sw-form-actions">
+      <button type="submit" class="sw-btn sw-btn-primary">Buka Shift</button>
+    </div>
+  </form>
+</section>
+{{end}}
+
+<section class="sw-panel" aria-labelledby="shift-history-title">
+  <div class="sw-panel-header">
+    <h2 id="shift-history-title" class="sw-section-title">Riwayat Shift</h2>
+  </div>
+  <div class="sw-table-wrap">
+    <table class="sw-table">
+      <thead>
+        <tr>
+          <th scope="col">Kasir</th>
+          <th scope="col">Buka</th>
+          <th scope="col">Tutup</th>
+          <th scope="col" class="text-end">Saldo Awal</th>
+          <th scope="col" class="text-end">Tunai</th>
+          <th scope="col" class="text-end">Kas Akhir</th>
+          <th scope="col" class="text-end">Selisih</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Shifts}}
+        <tr>
+          <td class="fw-semibold">{{.NamaPengguna}}</td>
+          <td class="sw-num text-nowrap">{{.WaktuBukaLabel}}</td>
+          <td class="sw-num text-nowrap">{{if .WaktuTutupLbl}}{{.WaktuTutupLbl}}{{else}}<span class="sw-meta">-</span>{{end}}</td>
+          <td class="text-end sw-num text-nowrap">{{rupiahInt .SaldoAwal}}</td>
+          <td class="text-end sw-num text-nowrap">{{rupiahInt .TotalTunai}}</td>
+          <td class="text-end sw-num text-nowrap">{{if .HasKasAkhir}}{{rupiahInt .KasAkhirVal}}{{else}}<span class="sw-meta">-</span>{{end}}</td>
+          <td class="text-end sw-num text-nowrap">
+            {{if .HasKasAkhir}}
+            <span class="{{if lt .SelisihKasVal 0}}sw-text-rose{{else if gt .SelisihKasVal 0}}sw-text-sage{{end}}">{{signed .SelisihKasVal}}</span>
+            {{else}}<span class="sw-meta">-</span>{{end}}
+          </td>
+          <td><span class="sw-badge {{.BadgeClass}}">{{.StatusLabel}}</span></td>
+        </tr>
+        {{else}}
+        <tr>
+          <td colspan="8" class="text-center py-4 sw-meta">Belum ada riwayat shift kasir.</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
