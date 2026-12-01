@@ -3,9 +3,11 @@ package obat
 import (
 	"errors"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -109,8 +111,23 @@ func gagal(w http.ResponseWriter, where string, err error) {
 }
 
 func pathID(r *http.Request, name string) (int, bool) {
-	id, err := strconv.Atoi(r.PathValue(name))
-	return id, err == nil && id > 0
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 32)
+	return int(id), err == nil && id > 0 && id <= math.MaxInt32
+}
+
+func teksAman(s string) bool {
+	return utf8.ValidString(s) && !strings.ContainsRune(s, 0)
+}
+
+func bacaAktif(s string) (bool, bool) {
+	switch s {
+	case "true":
+		return true, true
+	case "false":
+		return false, true
+	default:
+		return false, false
+	}
 }
 
 func bacaForm(w http.ResponseWriter, r *http.Request) bool {

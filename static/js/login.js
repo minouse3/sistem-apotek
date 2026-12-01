@@ -8,7 +8,7 @@ toggle.addEventListener('click', () => {
   password.type = visible ? 'text' : 'password';
   showIcon.hidden = visible;
   hideIcon.hidden = !visible;
-  toggle.setAttribute('aria-label', visible ? 'Sembunyikan password' : 'Tampilkan password');
+  toggle.setAttribute('aria-label', visible ? 'Sembunyikan sandi' : 'Tampilkan sandi');
 });
 
 toggle.hidden = false;

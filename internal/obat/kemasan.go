@@ -122,7 +122,10 @@ func (h *Handler) simpanKemasanBaru(w http.ResponseWriter, r *http.Request) {
 		BolehDijual: r.PostForm.Get("boleh_dijual") == "on",
 		Aktif:       true,
 	}
-	isian.IDSatuan, _ = strconv.Atoi(r.PostForm.Get("id_satuan"))
+	idSatuan, errSatuan := strconv.ParseInt(r.PostForm.Get("id_satuan"), 10, 32)
+	if errSatuan == nil && idSatuan > 0 {
+		isian.IDSatuan = int(idSatuan)
+	}
 	data.Isian = isian
 	errs := data.Errors
 
@@ -208,6 +211,14 @@ func (h *Handler) formUbahKemasan(w http.ResponseWriter, r *http.Request) {
 		gagal(w, "kemasan", err)
 		return
 	}
+	if stafTerkunci(r, riwayat) {
+		h.tampilFormKemasan(w, r, http.StatusForbidden, formKemasanData{
+			Obat:    o,
+			Aksi:    fmt.Sprintf("/obat/%d/kemasan/%d/ubah", o.ID, k.ID),
+			Ditolak: pesanKunciKonversi,
+		})
+		return
+	}
 	h.tampilFormKemasan(w, r, http.StatusOK, formKemasanData{
 		Obat: o,
 		Aksi: fmt.Sprintf("/obat/%d/kemasan/%d/ubah", o.ID, k.ID),
@@ -217,7 +228,7 @@ func (h *Handler) formUbahKemasan(w http.ResponseWriter, r *http.Request) {
 			BolehDijual: k.BolehDijual, Aktif: k.Aktif,
 		},
 		Dasar:       k.Dasar,
-		KunciFaktor: k.Dasar || stafTerkunci(r, riwayat),
+		KunciFaktor: k.Dasar,
 	})
 }
 
@@ -246,6 +257,7 @@ func (h *Handler) simpanUbahKemasan(w http.ResponseWriter, r *http.Request) {
 	data := formKemasanData{Obat: o, Aksi: fmt.Sprintf("/obat/%d/kemasan/%d/ubah", o.ID, kid), Errors: map[string]string{}}
 	errs := data.Errors
 
+	var errTerkunci = errors.New("conversion locked")
 	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		var faktorLama, hargaLama int
 		err := tx.QueryRow(r.Context(), `
@@ -263,7 +275,10 @@ func (h *Handler) simpanUbahKemasan(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		data.KunciFaktor = data.Dasar || (riwayat && !pemilik)
+		if riwayat && !pemilik {
+			return errTerkunci
+		}
+		data.KunciFaktor = data.Dasar
 
 		faktor := faktorLama
 		if data.Dasar {
@@ -272,9 +287,6 @@ func (h *Handler) simpanUbahKemasan(w http.ResponseWriter, r *http.Request) {
 			isian.Aktif = true
 		} else if f, ok := bilanganBulat(isian.Faktor, 2, maksFaktor); !ok {
 			errs["faktor_konversi"] = fmt.Sprintf("Isi angka bulat dari 2 sampai 100.000 (jumlah %s dalam satu kemasan).", o.SatuanDasar)
-		} else if f != faktorLama && data.KunciFaktor {
-			errs["faktor_konversi"] = pesanKunciKonversi
-			isian.Faktor = strconv.Itoa(faktorLama)
 		} else {
 			faktor = f
 		}
@@ -302,6 +314,9 @@ func (h *Handler) simpanUbahKemasan(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		http.NotFound(w, r)
+	case errors.Is(err, errTerkunci):
+		data.Ditolak = pesanKunciKonversi
+		h.tampilFormKemasan(w, r, http.StatusForbidden, data)
 	case errors.Is(err, errValidasi):
 		h.tampilFormKemasan(w, r, http.StatusUnprocessableEntity, data)
 	case err != nil:

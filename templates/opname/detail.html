@@ -1,9 +1,4 @@
 {{define "content"}}
-{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
-{{if and .ActionError (not (and .IsOwner (eq .Session.Status "MENUNGGU_PERSETUJUAN")))}}
-<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ActionError}}</p>
-{{end}}
-
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/opname" aria-label="Kembali ke Stock Opname" title="Kembali">
@@ -11,7 +6,7 @@
     </a>
     <div>
       <h1 class="sw-page-title">Opname {{.Session.NomorSesi}}</h1>
-      <p class="sw-page-subtitle sw-num">{{.Session.TanggalLabel}}</p>
+      <p class="sw-page-subtitle sw-num">{{.Session.TanggalLabel}} &middot; Dibuka oleh {{.Session.NamaPembuat}}</p>
     </div>
   </div>
   <div class="sw-header-actions">
@@ -22,11 +17,14 @@
   </div>
 </div>
 
-<section class="sw-panel mb-4">
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if and .ActionError (not (and .IsOwner (eq .Session.Status "MENUNGGU_PERSETUJUAN")))}}
+<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ActionError}}</p>
+{{end}}
+
+{{if or .Session.NamaPenyetuju .Session.CatatanPenyetuju}}
+<section class="sw-panel mb-3">
   <dl class="sw-info-grid">
-    <div><dt>Nomor Sesi</dt><dd class="sw-num fw-semibold">{{.Session.NomorSesi}}</dd></div>
-    <div><dt>Tanggal</dt><dd class="sw-num">{{.Session.TanggalLabel}}</dd></div>
-    <div><dt>Dibuka Oleh</dt><dd>{{.Session.NamaPembuat}}</dd></div>
     {{if .Session.NamaPenyetuju}}
     <div><dt>Diproses Oleh</dt><dd>{{.Session.NamaPenyetuju}} ({{.Session.WaktuPersetujuanLbl}} WIB)</dd></div>
     {{end}}
@@ -35,8 +33,9 @@
     {{end}}
   </dl>
 </section>
+{{end}}
 
-<section class="sw-panel mb-4">
+<section class="sw-panel mb-3">
   <div class="sw-panel-header">
     <h2 class="sw-section-title">{{if .Session.ShowOwnerReview}}Tinjauan Selisih Pemilik{{else}}Catatan Hitung Fisik{{end}}</h2>
   </div>
@@ -65,7 +64,7 @@
           <tr>
             <td>
               <div class="fw-semibold">{{.NamaObat}}</div>
-              <div class="sw-meta sw-num">{{.KodeObat}} · {{.LokasiRak}}</div>
+              <div class="sw-meta sw-num">{{.KodeObat}} &middot; {{.LokasiRak}}</div>
             </td>
             <td class="sw-num text-nowrap">
               <div>{{.NomorBatch}}</div>
@@ -88,7 +87,7 @@
           <tr>
             <td>
               <div class="fw-semibold">{{.NamaObat}}</div>
-              <div class="sw-meta sw-num">{{.KodeObat}} · {{.LokasiRak}}</div>
+              <div class="sw-meta sw-num">{{.KodeObat}} &middot; {{.LokasiRak}}</div>
             </td>
             <td class="sw-num text-nowrap">
               <div>{{.NomorBatch}}</div>
@@ -110,7 +109,7 @@
 </section>
 
 {{if and .IsOwner (eq .Session.Status "MENUNGGU_PERSETUJUAN")}}
-<section class="sw-panel sw-form-panel" aria-labelledby="opname-approval-title">
+<section class="sw-panel" aria-labelledby="opname-approval-title">
   <div class="sw-panel-header">
     <h2 id="opname-approval-title" class="sw-section-title">Persetujuan Penyesuaian</h2>
   </div>

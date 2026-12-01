@@ -119,6 +119,7 @@ select.form-select::picker-icon {
 
 .form-control:focus,
 .form-select:focus {
+  outline: none;
   border-color: var(--apotek-focus-border);
   box-shadow: 0 0 0 3px var(--apotek-focus-ring);
 }
@@ -280,8 +281,8 @@ select.form-select::picker-icon {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 42px;
+  padding: 8px 10px;
   border-radius: var(--sw-radius-control);
   color: var(--apotek-muted);
   font-size: 13px;
@@ -710,8 +711,36 @@ select.form-select::picker-icon {
 }
 
 .sw-icon-btn-sm {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+}
+
+.sw-filter-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.sw-filter-grow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.sw-filter-select {
+  flex: 0 1 168px;
+  min-width: 148px;
+}
+
+.sw-filter-date {
+  flex: 0 1 160px;
+  min-width: 148px;
+}
+
+.sw-filter-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .sw-filter-bar {
@@ -922,15 +951,6 @@ select.form-select::picker-icon {
   background-color: #edf4ee;
 }
 
-.login-screen::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  clip-path: polygon(0 52%, 100% 8%, 100% 55%, 0 100%);
-  background-color: #dde9df;
-}
-
 .login-page {
   position: relative;
   width: min(100%, 500px);
@@ -992,6 +1012,7 @@ select.form-select::picker-icon {
 }
 
 .login-panel .form-control:focus {
+  outline: none;
   border-color: var(--apotek-focus-border);
   box-shadow: 0 0 0 3px var(--apotek-focus-ring);
 }
@@ -1001,8 +1022,9 @@ select.form-select::picker-icon {
 }
 
 .login-panel .form-control.login-required-invalid:focus {
+  outline: none;
+  border-color: var(--apotek-error);
   box-shadow: 0 0 0 3px #f9ece9;
-  outline-color: var(--apotek-error);
 }
 
 .login-panel .btn {
@@ -1084,19 +1106,114 @@ select.form-select::picker-icon {
   border-bottom: 0;
 }
 
+.sw-pos-search-wrap {
+  position: relative;
+}
+
+.sw-pos-search-wrap .form-control {
+  padding-right: 40px;
+}
+
+.sw-pos-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--apotek-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+}
+
+.sw-pos-search-clear:hover {
+  background-color: var(--apotek-subtle);
+  color: var(--apotek-text);
+}
+
+.sw-pos-catalog {
+  border: 1px solid var(--apotek-divider);
+  border-radius: var(--sw-radius-panel);
+  background-color: var(--apotek-surface);
+  overflow: hidden;
+}
+
+.sw-pos-med-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(175px, 1fr) auto;
+  gap: 10px 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--apotek-divider);
+}
+
+.sw-pos-med-row:last-child {
+  border-bottom: 0;
+}
+
+.sw-pos-med-row:hover {
+  background-color: var(--apotek-row-hover);
+}
+
+.sw-pos-med-info {
+  min-width: 0;
+}
+
+.sw-pos-med-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--apotek-text);
+  line-height: 1.3;
+}
+
+.sw-pos-med-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sw-pos-unit-select {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .sw-pos-qty {
   width: 68px;
   text-align: center;
 }
 
 .sw-btn-sm {
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+.sw-opname-table input.form-control {
+  min-height: 36px;
 }
 
 @media (max-width: 1099.98px) {
   .sw-pos-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .sw-pos-med-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .sw-pos-med-controls {
+    width: 100%;
+  }
+
+  .sw-filter-select,
+  .sw-filter-date {
+    flex: 1 1 140px;
   }
 }
 

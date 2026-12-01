@@ -86,12 +86,32 @@ func TestReceivingLineAmountsRejectsInvalidAndOverflowingValues(t *testing.T) {
 	}
 }
 
-func TestReceivingRupiahFormattingGroupsThousandsAndKeepsFourDecimals(t *testing.T) {
+func TestReceivingBatchStatusAtUsesTodayForBackdatedReceipt(t *testing.T) {
+	received := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	today := time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC)
+	expiry := time.Date(2026, time.April, 20, 0, 0, 0, 0, time.UTC)
+
+	status, err := receivingBatchStatusAt(expiry, received, today)
+	if err != nil {
+		t.Fatalf("receivingBatchStatusAt() error = %v", err)
+	}
+	if status != "HAMPIR_ED" {
+		t.Fatalf("receivingBatchStatusAt() = %q, want HAMPIR_ED", status)
+	}
+}
+
+func TestReceivingRupiahFormattingGroupsThousandsAndTrimsTrailingZeroDecimals(t *testing.T) {
 	if got := formatRupiah(1250000); got != "Rp1.250.000" {
 		t.Fatalf("formatRupiah() = %q, want %q", got, "Rp1.250.000")
 	}
-	if got := formatRupiahDecimal("1250.0000"); got != "Rp1.250,0000" {
-		t.Fatalf("formatRupiahDecimal() = %q, want %q", got, "Rp1.250,0000")
+	if got := formatRupiahDecimal("1250.0000"); got != "Rp1.250" {
+		t.Fatalf("formatRupiahDecimal() = %q, want %q", got, "Rp1.250")
+	}
+	if got := formatRupiahDecimal("1250.2500"); got != "Rp1.250,25" {
+		t.Fatalf("formatRupiahDecimal() = %q, want %q", got, "Rp1.250,25")
+	}
+	if got := formatRupiahDecimal("1250.1234"); got != "Rp1.250,1234" {
+		t.Fatalf("formatRupiahDecimal() = %q, want %q", got, "Rp1.250,1234")
 	}
 }
 
@@ -153,11 +173,13 @@ func testReceivingHandler(t *testing.T, store receivingStore) *receivingHandler 
 	t.Helper()
 	page, err := template.New("receiving").Parse(`
 		{{define "templates/penerimaan/receiving_list.html"}}
+		{{if .IsOwner}}{{range $id, $total := .OwnerTotals}}<p>{{$total}}</p>{{end}}{{end}}
+		{{end}}
+		{{define "templates/penerimaan/receiving_form.html"}}
 		{{if .FormError}}<p>{{.FormError}}</p>{{end}}
 		{{if .Form.Errors.Invoice}}<p>{{.Form.Errors.Invoice}}</p>{{end}}
 		<p>{{.Form.InvoiceNumber}}</p>
 		{{range .Form.Lines}}<p>{{.ExpiryError}}</p>{{end}}
-		{{if .IsOwner}}{{range $id, $total := .OwnerTotals}}<p>{{$total}}</p>{{end}}{{end}}
 		{{end}}
 		{{define "templates/penerimaan/receiving_detail.html"}}
 		{{if .IsOwner}}<p>{{.Financial.Total}}</p>{{end}}
@@ -309,7 +331,7 @@ func TestStaffReceivingReadsDoNotLoadFinancialData(t *testing.T) {
 	handler := testReceivingHandler(t, store)
 	request := httptest.NewRequest(http.MethodGet, "/penerimaan", nil)
 	response := httptest.NewRecorder()
-	handler.listForUser(response, request, auth.User{ID: 8, Role: auth.RoleStaf}, defaultReceivingForm(), receivingFormErrors{}, "", http.StatusOK, false)
+	handler.listForUser(response, request, auth.User{ID: 8, Role: auth.RoleStaf}, http.StatusOK, false)
 
 	detailRequest := httptest.NewRequest(http.MethodGet, "/penerimaan/1", nil)
 	detailRequest.SetPathValue("id", "1")
@@ -328,6 +350,7 @@ func TestReceivingTemplatesRenderStaffAndOwnerPages(t *testing.T) {
 	renderer, err := view.NewRenderer(
 		os.DirFS("../.."),
 		"templates/penerimaan/receiving_list.html",
+		"templates/penerimaan/receiving_form.html",
 		"templates/penerimaan/receiving_detail.html",
 	)
 	if err != nil {
@@ -340,17 +363,17 @@ func TestReceivingTemplatesRenderStaffAndOwnerPages(t *testing.T) {
 		},
 		invoices: []receivingInvoice{{
 			ID: 1, Distributor: "PBF Contoh", InvoiceNumber: "INV-001",
-			ReceivedDate: "2026-04-02", Status: "DITERIMA", StatusLabel: "Diterima",
+			ReceivedDate: "02-04-2026", Status: "DITERIMA", StatusLabel: "Diterima",
 			LineCount: 1, BaseQuantity: 20,
 		}},
 		invoice: receivingInvoice{
 			ID: 1, Distributor: "PBF Contoh", InvoiceNumber: "INV-001",
-			InvoiceDate: "2026-04-01", ReceivedDate: "2026-04-02",
+			InvoiceDate: "01-04-2026", ReceivedDate: "02-04-2026",
 			Status: "DITERIMA", StatusLabel: "Diterima",
 		},
 		lines: []receivingLine{{
 			DetailID: 4, Medicine: "Obat Contoh", Unit: "box", BaseUnit: "tablet", BatchNumber: "BATCH-1",
-			Expiry: "2027-01-01", Quantity: 2, Factor: 10, BaseQuantity: 20,
+			Expiry: "01-01-2027", Quantity: 2, Factor: 10, BaseQuantity: 20,
 			BatchStatus: "AKTIF", StatusLabel: "Aktif",
 		}},
 		financial: ownerInvoiceFinancial{
@@ -359,7 +382,7 @@ func TestReceivingTemplatesRenderStaffAndOwnerPages(t *testing.T) {
 			Lines: map[int]ownerLineFinancial{4: {
 				InvoicePrice: 1250, InvoicePriceLabel: "Rp1.250",
 				Subtotal: 2500, SubtotalLabel: "Rp2.500",
-				BaseUnitCost: "125.0000", BaseUnitCostLabel: "Rp125,0000",
+				BaseUnitCost: "125.0000", BaseUnitCostLabel: "Rp125",
 			}},
 		},
 	}
@@ -367,20 +390,27 @@ func TestReceivingTemplatesRenderStaffAndOwnerPages(t *testing.T) {
 
 	staffList := httptest.NewRecorder()
 	handler.listForUser(staffList, httptest.NewRequest(http.MethodGet, "/penerimaan", nil),
-		auth.User{ID: 8, Role: auth.RoleStaf}, defaultReceivingForm(), receivingFormErrors{}, "", http.StatusOK, false)
+		auth.User{ID: 8, Role: auth.RoleStaf}, http.StatusOK, false)
 	if staffList.Code != http.StatusOK || !strings.Contains(staffList.Body.String(), "Penerimaan Barang") {
 		t.Fatalf("staff list response = %d, %s", staffList.Code, staffList.Body.String())
 	}
-	if !strings.Contains(staffList.Body.String(), "/static/js/receiving.js") {
-		t.Fatal("staff list missing receiving.js script")
+	if !strings.Contains(staffList.Body.String(), `href="/penerimaan/baru"`) {
+		t.Fatal("staff list missing link to /penerimaan/baru")
 	}
 	if strings.Contains(staffList.Body.String(), "Rp2.500") || strings.Contains(staffList.Body.String(), "Total Faktur") {
 		t.Fatal("staff list contains owner-only financial fields")
 	}
 
+	staffForm := httptest.NewRecorder()
+	handler.formForUser(staffForm, httptest.NewRequest(http.MethodGet, "/penerimaan/baru", nil),
+		auth.User{ID: 8, Role: auth.RoleStaf}, defaultReceivingForm(), receivingFormErrors{}, "", http.StatusOK)
+	if staffForm.Code != http.StatusOK || !strings.Contains(staffForm.Body.String(), "/static/js/receiving.js") {
+		t.Fatalf("staff form response = %d, missing receiving.js", staffForm.Code)
+	}
+
 	ownerList := httptest.NewRecorder()
 	handler.listForUser(ownerList, httptest.NewRequest(http.MethodGet, "/penerimaan", nil),
-		auth.User{ID: 1, Role: auth.RolePemilik}, defaultReceivingForm(), receivingFormErrors{}, "", http.StatusOK, false)
+		auth.User{ID: 1, Role: auth.RolePemilik}, http.StatusOK, false)
 	if !strings.Contains(ownerList.Body.String(), "Total Faktur") || !strings.Contains(ownerList.Body.String(), "Rp1.200") {
 		t.Fatal("owner list is missing its financial total")
 	}
@@ -390,7 +420,7 @@ func TestReceivingTemplatesRenderStaffAndOwnerPages(t *testing.T) {
 		auth.User{ID: 8, Role: auth.RoleStaf}, 1, "", "", http.StatusOK)
 	if strings.Contains(staffDetail.Body.String(), "Harga Beli Dasar") ||
 		strings.Contains(staffDetail.Body.String(), "Rp1.250") ||
-		strings.Contains(staffDetail.Body.String(), "Rp125,0000") {
+		strings.Contains(staffDetail.Body.String(), "Rp125") {
 		t.Fatal("staff detail contains owner-only financial fields")
 	}
 
@@ -398,7 +428,7 @@ func TestReceivingTemplatesRenderStaffAndOwnerPages(t *testing.T) {
 	handler.detailForUser(ownerDetail, httptest.NewRequest(http.MethodGet, "/penerimaan/1", nil),
 		auth.User{ID: 1, Role: auth.RolePemilik}, 1, "", "", http.StatusOK)
 	if !strings.Contains(ownerDetail.Body.String(), "Harga Beli Dasar") ||
-		!strings.Contains(ownerDetail.Body.String(), "Rp125,0000") {
+		!strings.Contains(ownerDetail.Body.String(), "Rp125") {
 		t.Fatal("owner detail is missing line financial data")
 	}
 }

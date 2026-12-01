@@ -170,7 +170,7 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 			Audit:    laporan.BatchAudit{NomorBatch: "PCM-01", NamaObat: "Paracetamol", SatuanDasar: "tablet", BadgeClass: "sw-badge-sage"},
 			Finance:  &laporan.OwnerBatchFinance{HargaBeliDasar: 180.25, NilaiAset: 18025},
 		})
-		if recAudit.Code != http.StatusOK || !strings.Contains(recAudit.Body.String(), "Rp180,2500") {
+		if recAudit.Code != http.StatusOK || !strings.Contains(recAudit.Body.String(), "Rp180,25") || strings.Contains(recAudit.Body.String(), "Rp180,2500") {
 			t.Fatalf("batch_audit render failed (status %d)", recAudit.Code)
 		}
 
@@ -340,7 +340,34 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 			meta := view.NewPageMeta(tc.user, "Penerimaan Barang", "penerimaan")
 			recList := httptest.NewRecorder()
 			renderer.Render(recList, http.StatusOK, "templates/penerimaan/receiving_list.html", map[string]any{
-				"Title":        meta.Title,
+				"Title":       meta.Title,
+				"Active":      meta.Active,
+				"Role":        meta.Role,
+				"RoleLabel":   meta.RoleLabel,
+				"UserName":    meta.UserName,
+				"Initial":     meta.Initial,
+				"IsOwner":     tc.isOwner,
+				"Invoices":    nil,
+				"OwnerTotals": map[int]string{},
+				"Empty":       true,
+				"ListError":   "",
+				"Notice":      "",
+				"NearExpiry":  false,
+			})
+			bodyList := recList.Body.String()
+			if recList.Code != http.StatusOK || !strings.Contains(bodyList, `href="/penerimaan/baru"`) || strings.Contains(bodyList, "—") {
+				t.Fatalf("receiving_list (%s) render failed (status %d)", tc.name, recList.Code)
+			}
+			if tc.isOwner && !strings.Contains(bodyList, "Total Faktur") {
+				t.Fatalf("receiving_list (%s) missing Total Faktur", tc.name)
+			}
+			if !tc.isOwner && strings.Contains(bodyList, "Total Faktur") {
+				t.Fatalf("receiving_list (%s) leaked Total Faktur", tc.name)
+			}
+
+			recForm := httptest.NewRecorder()
+			renderer.Render(recForm, http.StatusOK, "templates/penerimaan/receiving_form.html", map[string]any{
+				"Title":        "Catat Penerimaan Barang",
 				"Active":       meta.Active,
 				"Role":         meta.Role,
 				"RoleLabel":    meta.RoleLabel,
@@ -349,8 +376,6 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 				"IsOwner":      tc.isOwner,
 				"Distributors": nil,
 				"Units":        nil,
-				"Invoices":     nil,
-				"OwnerTotals":  map[int]string{},
 				"Form": map[string]any{
 					"DistributorID": "",
 					"InvoiceNumber": "",
@@ -359,22 +384,12 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 					"Lines":         nil,
 					"Errors":        map[string]string{},
 				},
-				"Empty":        true,
-				"ListError":    "",
 				"OptionsError": "",
 				"FormError":    "",
-				"Notice":       "",
-				"NearExpiry":   false,
 			})
-			bodyList := recList.Body.String()
-			if recList.Code != http.StatusOK || !strings.Contains(bodyList, "/static/js/receiving.js") || strings.Contains(bodyList, "—") {
-				t.Fatalf("receiving_list (%s) render failed (status %d)", tc.name, recList.Code)
-			}
-			if tc.isOwner && !strings.Contains(bodyList, "Total Faktur") {
-				t.Fatalf("receiving_list (%s) missing Total Faktur", tc.name)
-			}
-			if !tc.isOwner && strings.Contains(bodyList, "Total Faktur") {
-				t.Fatalf("receiving_list (%s) leaked Total Faktur", tc.name)
+			bodyForm := recForm.Body.String()
+			if recForm.Code != http.StatusOK || !strings.Contains(bodyForm, "/static/js/receiving.js") || strings.Contains(bodyForm, "—") {
+				t.Fatalf("receiving_form (%s) render failed (status %d)", tc.name, recForm.Code)
 			}
 
 			recDetail := httptest.NewRecorder()
@@ -465,8 +480,9 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 		recKasir := httptest.NewRecorder()
 		renderer.Render(recKasir, http.StatusOK, "templates/pos/kasir.html", struct {
 			view.PageMeta
-			Products  []pos.SellableProduct
-			LoadError string
+			Products       []pos.SellableProduct
+			MedicineGroups []pos.MedicineCatalogGroup
+			LoadError      string
 		}{
 			PageMeta: view.NewPageMeta(kasir, "Kasir (POS)", "pos"),
 		})
@@ -725,15 +741,16 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 		recShift := httptest.NewRecorder()
 		renderer.Render(recShift, http.StatusOK, "templates/pos/shift.html", struct {
 			view.PageMeta
-			ActiveShift *auth.ShiftSummary
-			Shifts      []auth.ShiftSummary
-			IsOwner     bool
-			Notice      string
-			LoadError   string
-			OpenError   string
-			SaldoInput  string
-			CloseError  string
-			KasInput    string
+			ActiveShift   *auth.ShiftSummary
+			Shifts        []auth.ShiftSummary
+			IsOwner       bool
+			Notice        string
+			LoadError     string
+			OpenError     string
+			OpenDutyError string
+			SaldoInput    string
+			CloseError    string
+			KasInput      string
 		}{
 			PageMeta: view.NewPageMeta(pemilik, "Shift Kasir", "shift"),
 			IsOwner:  true,
@@ -741,7 +758,7 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 				{IDShift: 1, NamaPengguna: "Nadya", WaktuBukaLabel: "29-11-2026 08:00", WaktuTutupLbl: "29-11-2026 16:00", SaldoAwal: 100000, TotalTunai: 50000, HasKasAkhir: true, KasAkhirVal: 150000, SelisihKasVal: 0, StatusLabel: "Tutup", BadgeClass: "sw-badge-neutral"},
 			},
 		})
-		if recShift.Code != http.StatusOK || !strings.Contains(recShift.Body.String(), "bertugas_kasir") || strings.Contains(recShift.Body.String(), "—") {
+		if recShift.Code != http.StatusOK || !strings.Contains(recShift.Body.String(), "bertugas_kasir") || strings.Contains(recShift.Body.String(), "+Rp0") || strings.Contains(recShift.Body.String(), "—") {
 			t.Fatalf("pos/shift render failed (status %d)", recShift.Code)
 		}
 	})

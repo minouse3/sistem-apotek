@@ -1,16 +1,22 @@
 {{define "content"}}
 <div class="sw-page-header">
   <h1 class="sw-page-title">Laporan Stok Batch</h1>
-  {{if .IsOwner}}
   <div class="sw-header-actions sw-no-print">
-    <a href="/laporan/stok/export.csv?q={{.Filter.Keyword}}&amp;rak={{.Filter.Rak}}&amp;zona={{.Filter.Zona}}&amp;status={{.Filter.Status}}" class="sw-icon-btn" aria-label="Unduh CSV" title="Unduh CSV">
-      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-download"></use></svg>
+    <a href="/laporan/hampir-ed" class="sw-btn sw-btn-secondary">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clock"></use></svg>
+      <span>Batch Hampir ED</span>
     </a>
-    <button type="button" class="sw-icon-btn" data-print-page aria-label="Cetak laporan" title="Cetak laporan">
+    {{if .IsOwner}}
+    <a href="/laporan/stok/export.csv?q={{.Filter.Keyword}}&amp;rak={{.Filter.Rak}}&amp;zona={{.Filter.Zona}}&amp;status={{.Filter.Status}}" class="sw-btn sw-btn-secondary">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-download"></use></svg>
+      <span>Unduh CSV</span>
+    </a>
+    <button type="button" class="sw-btn sw-btn-secondary" data-print-page>
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-printer"></use></svg>
+      <span>Cetak</span>
     </button>
+    {{end}}
   </div>
-  {{end}}
 </div>
 
 {{if .FilterError}}
@@ -18,8 +24,8 @@
 {{end}}
 
 <section class="sw-panel">
-  <form method="get" action="/laporan/stok" class="row g-2 mb-3 align-items-end sw-no-print">
-    <div class="col-12 col-lg-4">
+  <form method="get" action="/laporan/stok" class="sw-filter-grid mb-3 sw-no-print">
+    <div class="sw-filter-grow">
       <label for="keyword" class="sw-label">Cari obat atau batch</label>
       <input
         type="search"
@@ -30,7 +36,7 @@
         placeholder="Kode, nama obat, batch, atau rak">
     </div>
 
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="sw-filter-select">
       <label for="rak" class="sw-label">Lokasi rak</label>
       <select class="form-select" id="rak" name="rak">
         <option value="">Semua rak</option>
@@ -40,7 +46,7 @@
       </select>
     </div>
 
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="sw-filter-select">
       <label for="zona" class="sw-label">Zona ED</label>
       <select class="form-select" id="zona" name="zona">
         <option value="">Semua zona</option>
@@ -51,7 +57,7 @@
       </select>
     </div>
 
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="sw-filter-select">
       <label for="status" class="sw-label">Status</label>
       <select class="form-select" id="status" name="status">
         <option value="">Semua status</option>
@@ -62,8 +68,8 @@
       </select>
     </div>
 
-    <div class="col-6 col-lg-2 d-flex gap-2">
-      <button type="submit" class="sw-btn sw-btn-primary flex-grow-1" aria-label="Terapkan filter">
+    <div class="sw-filter-actions">
+      <button type="submit" class="sw-btn sw-btn-primary">
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-magnifying-glass"></use></svg>
         <span>Filter</span>
       </button>
@@ -77,28 +83,30 @@
     <table class="sw-table">
       <thead>
         <tr>
-          <th>Kode</th>
-          <th>Nama Obat</th>
-          <th>No. Batch</th>
-          <th>Rak</th>
-          <th>Kedaluwarsa</th>
-          <th class="text-end">Stok</th>
-          <th>Status</th>
+          <th scope="col">Obat</th>
+          <th scope="col">Batch &amp; Rak</th>
+          <th scope="col">Kedaluwarsa</th>
+          <th scope="col" class="text-end">Stok</th>
+          <th scope="col">Status</th>
           {{if .IsOwner}}
-          <th class="text-end">Harga Beli</th>
-          <th class="text-end">Nilai Aset</th>
+          <th scope="col" class="text-end">Harga Beli</th>
+          <th scope="col" class="text-end">Nilai Aset</th>
           {{end}}
-          <th class="text-end sw-no-print">Jejak</th>
+          <th scope="col" class="text-end sw-no-print">Jejak</th>
         </tr>
       </thead>
       <tbody>
         {{if .IsOwner}}
           {{range .OwnerBatches}}
           <tr>
-            <td class="sw-num text-nowrap">{{.KodeObat}}</td>
-            <td class="fw-semibold">{{.NamaObat}}</td>
-            <td class="sw-num text-nowrap">{{.NomorBatch}}</td>
-            <td class="text-nowrap">{{.LokasiRak}}</td>
+            <td>
+              <div class="fw-semibold">{{.NamaObat}}</div>
+              <div class="sw-meta sw-num">{{.KodeObat}}</div>
+            </td>
+            <td class="text-nowrap">
+              <div class="sw-num">{{.NomorBatch}}</div>
+              <div class="sw-meta">{{.LokasiRak}}</div>
+            </td>
             <td class="text-nowrap">
               <div class="sw-num">{{.TanggalKedaluwarsa}}</div>
               <div class="sw-meta sw-num">{{.ZoneDetail}}</div>
@@ -115,16 +123,20 @@
           </tr>
           {{else}}
           <tr>
-            <td colspan="10" class="text-center py-4 sw-meta">Tidak ada data batch yang ditemukan.</td>
+            <td colspan="8" class="text-center py-4 sw-meta">Tidak ada data batch yang ditemukan.</td>
           </tr>
           {{end}}
         {{else}}
           {{range .Batches}}
           <tr>
-            <td class="sw-num text-nowrap">{{.KodeObat}}</td>
-            <td class="fw-semibold">{{.NamaObat}}</td>
-            <td class="sw-num text-nowrap">{{.NomorBatch}}</td>
-            <td class="text-nowrap">{{.LokasiRak}}</td>
+            <td>
+              <div class="fw-semibold">{{.NamaObat}}</div>
+              <div class="sw-meta sw-num">{{.KodeObat}}</div>
+            </td>
+            <td class="text-nowrap">
+              <div class="sw-num">{{.NomorBatch}}</div>
+              <div class="sw-meta">{{.LokasiRak}}</div>
+            </td>
             <td class="text-nowrap">
               <div class="sw-num">{{.TanggalKedaluwarsa}}</div>
               <div class="sw-meta sw-num">{{.ZoneDetail}}</div>
@@ -139,7 +151,7 @@
           </tr>
           {{else}}
           <tr>
-            <td colspan="8" class="text-center py-4 sw-meta">Tidak ada data batch yang ditemukan.</td>
+            <td colspan="6" class="text-center py-4 sw-meta">Tidak ada data batch yang ditemukan.</td>
           </tr>
           {{end}}
         {{end}}

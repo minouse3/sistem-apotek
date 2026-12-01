@@ -39,6 +39,9 @@ type daftarObatData struct {
 
 func (h *Handler) daftarObat(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if !teksAman(q) {
+		q = ""
+	}
 	if utf8.RuneCountInString(q) > 100 {
 		q = string([]rune(q)[:100])
 	}
@@ -126,9 +129,9 @@ func (h *Handler) tampilFormObat(w http.ResponseWriter, r *http.Request, status 
 		gagal(w, "daftar satuan", err)
 		return
 	}
-	title := "Ubah obat"
+	title := "Ubah Obat"
 	if data.Baru {
-		title = "Tambah obat"
+		title = "Tambah Obat"
 	}
 	data.Halaman = h.halaman(r, title, "obat")
 	data.Halaman.Pesan = ""
@@ -150,22 +153,30 @@ func bacaIsianObat(r *http.Request) (isianObat, map[string]string) {
 	switch {
 	case isian.Kode == "":
 		errs["kode_obat"] = "Isi kode obat."
+	case !teksAman(isian.Kode):
+		errs["kode_obat"] = "Kode obat mengandung karakter yang tidak valid."
 	case utf8.RuneCountInString(isian.Kode) > 30:
 		errs["kode_obat"] = "Kode obat maksimal 30 karakter."
 	}
 	switch {
 	case isian.Nama == "":
 		errs["nama_obat"] = "Isi nama obat."
+	case !teksAman(isian.Nama):
+		errs["nama_obat"] = "Nama obat mengandung karakter yang tidak valid."
 	case utf8.RuneCountInString(isian.Nama) > 150:
 		errs["nama_obat"] = "Nama obat maksimal 150 karakter."
 	}
-	if utf8.RuneCountInString(isian.Kandungan) > 1000 {
+	if !teksAman(isian.Kandungan) {
+		errs["kandungan"] = "Kandungan mengandung karakter yang tidak valid."
+	} else if utf8.RuneCountInString(isian.Kandungan) > 1000 {
 		errs["kandungan"] = "Kandungan maksimal 1.000 karakter."
 	}
 	if isian.Rak == "" {
 		isian.Rak = "RAK-UMUM"
 	}
-	if utf8.RuneCountInString(isian.Rak) > 50 {
+	if !teksAman(isian.Rak) {
+		errs["lokasi_rak"] = "Lokasi rak mengandung karakter yang tidak valid."
+	} else if utf8.RuneCountInString(isian.Rak) > 50 {
 		errs["lokasi_rak"] = "Lokasi rak maksimal 50 karakter."
 	}
 	if isian.SatuanDasarID == 0 {
@@ -284,15 +295,17 @@ func (h *Handler) ambilObat(ctx context.Context, id int) (detailObat, error) {
 		           SELECT SUM(b.stok_tersisa)
 		           FROM batch b
 		           WHERE b.id_obat = o.id_obat
+		             AND b.status_batch = 'AKTIF'
 		             AND b.stok_tersisa > 0
-		             AND b.tanggal_kedaluwarsa > CURRENT_DATE + 30
+		             AND b.tanggal_kedaluwarsa > (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30
 		       ), 0),
 		       COALESCE((
 		           SELECT b.nomor_batch
 		           FROM batch b
 		           WHERE b.id_obat = o.id_obat
+		             AND b.status_batch = 'AKTIF'
 		             AND b.stok_tersisa > 0
-		             AND b.tanggal_kedaluwarsa > CURRENT_DATE + 30
+		             AND b.tanggal_kedaluwarsa > (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30
 		           ORDER BY b.tanggal_kedaluwarsa ASC, b.id_batch ASC
 		           LIMIT 1
 		       ), ''),
@@ -300,8 +313,9 @@ func (h *Handler) ambilObat(ctx context.Context, id int) (detailObat, error) {
 		           SELECT TO_CHAR(b.tanggal_kedaluwarsa, 'DD-MM-YYYY')
 		           FROM batch b
 		           WHERE b.id_obat = o.id_obat
+		             AND b.status_batch = 'AKTIF'
 		             AND b.stok_tersisa > 0
-		             AND b.tanggal_kedaluwarsa > CURRENT_DATE + 30
+		             AND b.tanggal_kedaluwarsa > (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30
 		           ORDER BY b.tanggal_kedaluwarsa ASC, b.id_batch ASC
 		           LIMIT 1
 		       ), '')
@@ -398,14 +412,19 @@ func (h *Handler) simpanUbahObat(w http.ResponseWriter, r *http.Request) {
 	if !bacaForm(w, r) {
 		return
 	}
+	riwayat, err := punyaRiwayat(r.Context(), h.pool, id)
+	if err != nil {
+		gagal(w, "riwayat obat", err)
+		return
+	}
 	isian, errs := bacaIsianObat(r)
-	data := formObatData{Aksi: fmt.Sprintf("/obat/%d/ubah", id), ID: id, Isian: isian, Errors: errs}
+	data := formObatData{Aksi: fmt.Sprintf("/obat/%d/ubah", id), ID: id, Isian: isian, KunciSatuanDasar: riwayat, Errors: errs}
 	if len(errs) > 0 {
 		h.tampilFormObat(w, r, http.StatusUnprocessableEntity, data)
 		return
 	}
 
-	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		var dasarLama int
 		err := tx.QueryRow(r.Context(), `SELECT satuan_dasar_id FROM obat WHERE id_obat = $1 FOR UPDATE`, id).Scan(&dasarLama)
 		if err != nil {
@@ -465,7 +484,11 @@ func (h *Handler) ubahStatusObat(w http.ResponseWriter, r *http.Request) {
 	if !bacaForm(w, r) {
 		return
 	}
-	aktif := r.PostForm.Get("aktif") == "true"
+	aktif, valid := bacaAktif(r.PostForm.Get("aktif"))
+	if !valid {
+		http.Error(w, "Status obat tidak valid.", http.StatusUnprocessableEntity)
+		return
+	}
 	tag, err := h.pool.Exec(r.Context(), `UPDATE obat SET status_aktif = $2 WHERE id_obat = $1`, id, aktif)
 	if err != nil {
 		gagal(w, "status obat", err)

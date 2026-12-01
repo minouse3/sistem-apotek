@@ -1,6 +1,4 @@
 {{define "content"}}
-{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
-
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/karyawan" aria-label="Kembali ke Akun Karyawan" title="Kembali">
@@ -10,13 +8,15 @@
   </div>
 </div>
 
+{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
+
 <form class="sw-panel sw-form-panel" method="post" action="{{.Aksi}}" novalidate>
   <div class="row g-3">
     <div class="col-sm-6">
       <label class="sw-label" for="nama_pengguna">Nama lengkap</label>
       <input class="form-control{{if index .Errors "nama_pengguna"}} is-invalid{{end}}" id="nama_pengguna" name="nama_pengguna"
         value="{{.Isian.Nama}}" maxlength="100" autocomplete="off"
-        {{if index .Errors "nama_pengguna"}}aria-describedby="nama_pengguna-error"{{end}}>
+        {{if index .Errors "nama_pengguna"}}aria-invalid="true" aria-describedby="nama_pengguna-error"{{end}}>
       {{with index .Errors "nama_pengguna"}}<p class="sw-field-error" id="nama_pengguna-error">{{.}}</p>{{end}}
     </div>
     <div class="col-sm-6">
@@ -24,14 +24,14 @@
       <input class="form-control{{if index .Errors "username"}} is-invalid{{end}}" id="username" name="username"
         value="{{.Isian.Username}}" maxlength="50" autocapitalize="none" spellcheck="false" autocomplete="off"
         placeholder="kasir.rina"
-        {{if index .Errors "username"}}aria-describedby="username-error"{{end}}>
+        {{if index .Errors "username"}}aria-invalid="true" aria-describedby="username-error"{{end}}>
       {{with index .Errors "username"}}<p class="sw-field-error" id="username-error">{{.}}</p>{{end}}
     </div>
     <div class="col-sm-6">
       <label class="sw-label" for="email">Email <span class="sw-label-note">opsional</span></label>
       <input class="form-control{{if index .Errors "email"}} is-invalid{{end}}" id="email" name="email" type="email"
         value="{{.Isian.Email}}" maxlength="150" autocomplete="off"
-        {{if index .Errors "email"}}aria-describedby="email-error"{{end}}>
+        {{if index .Errors "email"}}aria-invalid="true" aria-describedby="email-error"{{end}}>
       {{with index .Errors "email"}}<p class="sw-field-error" id="email-error">{{.}}</p>{{end}}
     </div>
     <div class="col-sm-6">
@@ -39,6 +39,7 @@
       {{if .AkunSendiri}}<input type="hidden" name="id_role" value="{{.Isian.IDRole}}">{{end}}
       <select class="form-select{{if index .Errors "id_role"}} is-invalid{{end}}" id="id_role"
         {{if .AkunSendiri}}disabled{{else}}name="id_role"{{end}}
+        {{if index .Errors "id_role"}}aria-invalid="true"{{end}}
         {{if or .AkunSendiri (index .Errors "id_role")}}aria-describedby="{{if .AkunSendiri}}id_role-help{{end}}{{if index .Errors "id_role"}} id_role-error{{end}}"{{end}}>
         <option value="">Pilih peran</option>
         {{$pilih := .Isian.IDRole}}
@@ -51,7 +52,9 @@
     <div class="col-sm-6">
       <label class="sw-label" for="password">{{if .Baru}}Password{{else}}Password baru <span class="sw-label-note">opsional</span>{{end}}</label>
       <input class="form-control{{if index .Errors "password"}} is-invalid{{end}}" id="password" name="password" type="password"
-        autocomplete="new-password" aria-describedby="password-help{{if index .Errors "password"}} password-error{{end}}">
+        autocomplete="new-password"
+        {{if index .Errors "password"}}aria-invalid="true"{{end}}
+        aria-describedby="password-help{{if index .Errors "password"}} password-error{{end}}">
       <p class="sw-field-help" id="password-help">8-72 karakter.</p>
       {{with index .Errors "password"}}<p class="sw-field-error" id="password-error">{{.}}</p>{{end}}
     </div>
@@ -59,7 +62,7 @@
       <label class="sw-label" for="konfirmasi_password">Ulangi password</label>
       <input class="form-control{{if index .Errors "konfirmasi_password"}} is-invalid{{end}}" id="konfirmasi_password"
         name="konfirmasi_password" type="password" autocomplete="new-password"
-        {{if index .Errors "konfirmasi_password"}}aria-describedby="konfirmasi_password-error"{{end}}>
+        {{if index .Errors "konfirmasi_password"}}aria-invalid="true" aria-describedby="konfirmasi_password-error"{{end}}>
       {{with index .Errors "konfirmasi_password"}}<p class="sw-field-error" id="konfirmasi_password-error">{{.}}</p>{{end}}
     </div>
   </div>

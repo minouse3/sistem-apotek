@@ -1,7 +1,4 @@
 {{define "content"}}
-{{if .FormError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.FormError}}</p>{{end}}
-{{if .ListError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ListError}}</p>{{end}}
-
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/retur" aria-label="Kembali ke Retur Penjualan" title="Kembali">
@@ -11,8 +8,11 @@
   </div>
 </div>
 
+{{if .FormError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.FormError}}</p>{{end}}
+{{if .ListError}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ListError}}</p>{{end}}
+
 {{if .SelectedSale}}
-<section class="sw-panel mb-4">
+<section class="sw-panel mb-3">
   <div class="sw-panel-header">
     <h2 class="sw-section-title">Struk {{.SelectedSale.NomorTransaksi}}</h2>
     <a class="sw-link" href="/retur/baru">Pilih transaksi lain</a>
@@ -37,14 +37,25 @@
       <fieldset class="sw-fieldset">
         <input type="hidden" name="detail_id" value="{{.IDDetail}}">
         <div class="sw-fieldset-head">
-          <legend>{{.NamaObat}} · Batch {{.NomorBatch}} (ED {{.ExpiryDate}})</legend>
+          <legend>{{.NamaObat}} &middot; Batch {{.NomorBatch}} (ED {{.ExpiryDate}})</legend>
           <span class="sw-meta sw-num">Sisa dapat diretur: <strong>{{angkaInt .SisaRetur}} {{.SatuanDasar}}</strong> dari {{angkaInt .JumlahTerjual}} {{.SatuanDasar}}</span>
         </div>
         {{if gt .SisaRetur 0}}
         <div class="row g-2">
           <div class="col-6 col-lg-2">
             <label class="sw-label" for="qty_{{.IDDetail}}">Jumlah ({{.SatuanDasar}})</label>
-            <input class="form-control sw-num" id="qty_{{.IDDetail}}" name="qty_{{.IDDetail}}" type="number" min="0" max="{{.SisaRetur}}" step="1" value="{{$val.Qty}}" placeholder="0">
+            <input
+              class="form-control sw-num{{if $val.QtyErr}} is-invalid{{end}}"
+              id="qty_{{.IDDetail}}"
+              name="qty_{{.IDDetail}}"
+              type="number"
+              min="0"
+              max="{{.SisaRetur}}"
+              step="1"
+              value="{{$val.Qty}}"
+              placeholder="0"
+              {{if $val.QtyErr}}aria-invalid="true" aria-describedby="qty_err_{{.IDDetail}}"{{end}}>
+            {{if $val.QtyErr}}<p class="sw-field-error" id="qty_err_{{.IDDetail}}" role="alert">{{$val.QtyErr}}</p>{{end}}
           </div>
           <div class="col-6 col-lg-3">
             <label class="sw-label" for="kondisi_{{.IDDetail}}">Kondisi fisik</label>
@@ -63,7 +74,15 @@
           </div>
           <div class="col-12 col-lg-4">
             <label class="sw-label" for="alasan_{{.IDDetail}}">Alasan retur</label>
-            <input class="form-control" id="alasan_{{.IDDetail}}" name="alasan_{{.IDDetail}}" maxlength="1000" value="{{$val.Alasan}}" placeholder="Wajib diisi jika jumlah &gt; 0">
+            <input
+              class="form-control{{if $val.AlasanErr}} is-invalid{{end}}"
+              id="alasan_{{.IDDetail}}"
+              name="alasan_{{.IDDetail}}"
+              maxlength="1000"
+              value="{{$val.Alasan}}"
+              placeholder="Wajib diisi jika jumlah &gt; 0"
+              {{if $val.AlasanErr}}aria-invalid="true" aria-describedby="alasan_err_{{.IDDetail}}"{{end}}>
+            {{if $val.AlasanErr}}<p class="sw-field-error" id="alasan_err_{{.IDDetail}}" role="alert">{{$val.AlasanErr}}</p>{{end}}
           </div>
         </div>
         {{else}}
@@ -84,13 +103,13 @@
   <div class="sw-panel-header">
     <h2 class="sw-section-title">Pilih Transaksi (3 Hari Terakhir)</h2>
   </div>
-  <form method="get" action="/retur/baru" class="row g-2 mb-3 align-items-end">
-    <div class="col-12 col-md-8 col-lg-5">
+  <form method="get" action="/retur/baru" class="sw-filter-grid mb-3">
+    <div class="sw-filter-grow">
       <label class="sw-label" for="retur-sale-q">Cari nomor transaksi atau kasir</label>
       <input class="form-control" id="retur-sale-q" name="q" type="search" value="{{.Keyword}}" placeholder="TRX-...">
     </div>
-    <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
-      <button type="submit" class="sw-btn sw-btn-primary flex-grow-1">
+    <div class="sw-filter-actions">
+      <button type="submit" class="sw-btn sw-btn-primary">
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-magnifying-glass"></use></svg>
         <span>Cari</span>
       </button>

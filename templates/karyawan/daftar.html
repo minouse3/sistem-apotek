@@ -1,6 +1,4 @@
 {{define "content"}}
-{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
-
 <div class="sw-page-header">
   <h1 class="sw-page-title">Akun Karyawan</h1>
   <div class="sw-header-actions">
@@ -10,6 +8,8 @@
     </a>
   </div>
 </div>
+
+{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
 
 <section class="sw-panel">
   <div class="sw-table-wrap">

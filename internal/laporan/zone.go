@@ -102,10 +102,17 @@ func MutationLabel(jenis string) string {
 
 // Neutralize leading spreadsheet formula characters before writing to CSV.
 func safeCSVCell(value string) string {
-	trimmed := strings.TrimLeft(value, " \t")
+	if len(value) == 0 {
+		return value
+	}
+	switch value[0] {
+	case '=', '+', '-', '@', '\t', '\r', '\n':
+		return "'" + value
+	}
+	trimmed := strings.TrimLeft(value, " \t\r\n")
 	if len(trimmed) > 0 {
 		switch trimmed[0] {
-		case '=', '+', '-', '@', '\t', '\r':
+		case '=', '+', '-', '@':
 			return "'" + value
 		}
 	}

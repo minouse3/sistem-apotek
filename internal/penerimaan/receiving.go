@@ -21,10 +21,13 @@ import (
 	"github.com/minouse3/sistem-apotek/internal/view"
 )
 
+var wibZone = time.FixedZone("WIB", 7*60*60)
+
 const (
 	maxReceivingLines = 50
 	maxReceivingBytes = 1 << 20
 	maxPostgresInt    = int64(math.MaxInt32)
+	displayDateLayout = "02-01-2006"
 )
 
 var (
@@ -84,6 +87,9 @@ type receivingInvoice struct {
 	LineCount     int
 	BaseQuantity  int64
 	CanCancel     bool
+	CancelReason  string
+	CanceledAt    string
+	CanceledBy    string
 }
 
 type receivingLine struct {
@@ -165,18 +171,23 @@ type receivingForm struct {
 
 type receivingListPage struct {
 	view.PageMeta
+	IsOwner     bool
+	Invoices    []receivingInvoice
+	OwnerTotals map[int]string
+	Empty       bool
+	ListError   string
+	Notice      string
+	NearExpiry  bool
+}
+
+type receivingFormPage struct {
+	view.PageMeta
 	IsOwner      bool
 	Distributors []receivingDistributor
 	Units        []receivingUnit
-	Invoices     []receivingInvoice
-	OwnerTotals  map[int]string
 	Form         receivingForm
-	Empty        bool
-	ListError    string
 	OptionsError string
 	FormError    string
-	Notice       string
-	NearExpiry   bool
 }
 
 type receivingDetailPage struct {
@@ -213,6 +224,7 @@ func (h *ReceivingHandler) Routes() http.Handler {
 	mux.HandleFunc("GET /penerimaan/{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/penerimaan", http.StatusSeeOther)
 	})
+	mux.HandleFunc("GET /penerimaan/baru", h.handler.form)
 	mux.HandleFunc("POST /penerimaan", h.handler.create)
 	mux.HandleFunc("GET /penerimaan/{id}", h.handler.detail)
 	return mux
@@ -236,6 +248,22 @@ func receivingBatchStatus(expiry, received time.Time) (string, error) {
 		return "HAMPIR_ED", nil
 	}
 	return "AKTIF", nil
+}
+
+func receivingBatchStatusAt(expiry, received, today time.Time) (string, error) {
+	status, err := receivingBatchStatus(expiry, received)
+	if err != nil {
+		return "", err
+	}
+	expiry = dateOnly(expiry)
+	today = dateOnly(today)
+	if expiry.Before(today) {
+		return "KEDALUWARSA", nil
+	}
+	if !expiry.After(today.AddDate(0, 0, 30)) {
+		return "HAMPIR_ED", nil
+	}
+	return status, nil
 }
 
 func receivingLineAmounts(quantity, invoicePrice, factor int) (int64, int64, error) {
@@ -339,8 +367,8 @@ func (s postgresReceivingStore) List(ctx context.Context) ([]receivingInvoice, e
 		); err != nil {
 			return nil, err
 		}
-		invoice.InvoiceDate = invoiceDate.Format(time.DateOnly)
-		invoice.ReceivedDate = receivedDate.Format(time.DateOnly)
+		invoice.InvoiceDate = invoiceDate.Format(displayDateLayout)
+		invoice.ReceivedDate = receivedDate.Format(displayDateLayout)
 		invoice.StatusLabel = receivingStatusLabel(invoice.Status)
 		invoices = append(invoices, invoice)
 	}
@@ -377,6 +405,7 @@ func (s postgresReceivingStore) OwnerTotals(ctx context.Context) (map[int]string
 func (s postgresReceivingStore) Invoice(ctx context.Context, id int) (receivingInvoice, []receivingLine, error) {
 	var invoice receivingInvoice
 	var invoiceDate, receivedDate time.Time
+	var canceledAt *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT p.id_penerimaan, f.nama_pbf, p.no_faktur, p.tanggal_faktur,
 			p.tanggal_terima, p.status,
@@ -404,9 +433,13 @@ func (s postgresReceivingStore) Invoice(ctx context.Context, id int) (receivingI
 							)
 						)
 				)
-			)
+			),
+			COALESCE(p.alasan_batal, ''),
+			p.waktu_batal,
+			COALESCE(ub.nama_pengguna, '')
 		FROM penerimaan p
 		JOIN pbf f ON f.id_pbf = p.id_pbf
+		LEFT JOIN pengguna ub ON ub.id_pengguna = p.id_pengguna_batal
 		WHERE p.id_penerimaan = $1`, id).Scan(
 		&invoice.ID,
 		&invoice.Distributor,
@@ -415,6 +448,9 @@ func (s postgresReceivingStore) Invoice(ctx context.Context, id int) (receivingI
 		&receivedDate,
 		&invoice.Status,
 		&invoice.CanCancel,
+		&invoice.CancelReason,
+		&canceledAt,
+		&invoice.CanceledBy,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return receivingInvoice{}, nil, ErrInvoiceNotFound
@@ -422,8 +458,11 @@ func (s postgresReceivingStore) Invoice(ctx context.Context, id int) (receivingI
 	if err != nil {
 		return receivingInvoice{}, nil, err
 	}
-	invoice.InvoiceDate = invoiceDate.Format(time.DateOnly)
-	invoice.ReceivedDate = receivedDate.Format(time.DateOnly)
+	invoice.InvoiceDate = invoiceDate.Format(displayDateLayout)
+	invoice.ReceivedDate = receivedDate.Format(displayDateLayout)
+	if canceledAt != nil {
+		invoice.CanceledAt = canceledAt.In(wibZone).Format("02-01-2006 15:04")
+	}
 	invoice.StatusLabel = receivingStatusLabel(invoice.Status)
 
 	rows, err := s.pool.Query(ctx, `
@@ -461,7 +500,7 @@ func (s postgresReceivingStore) Invoice(ctx context.Context, id int) (receivingI
 		); err != nil {
 			return receivingInvoice{}, nil, err
 		}
-		line.Expiry = expiry.Format(time.DateOnly)
+		line.Expiry = expiry.Format(displayDateLayout)
 		line.StatusLabel = receivingStatusLabel(line.BatchStatus)
 		lines = append(lines, line)
 	}
@@ -547,6 +586,7 @@ func (s postgresReceivingStore) Create(ctx context.Context, userID int, draft re
 	}
 	prepared := make([]preparedLine, 0, len(draft.Lines))
 	total := int64(0)
+	today := time.Now().In(wibZone)
 	for i, line := range draft.Lines {
 		var medicineID, factor int
 		err := tx.QueryRow(ctx, `
@@ -565,12 +605,12 @@ func (s postgresReceivingStore) Create(ctx context.Context, userID int, draft re
 		if err != nil {
 			return receivingLineStoreError{Index: i, Err: err}
 		}
-		status, err := receivingBatchStatus(line.Expiry, draft.ReceivedDate)
+		status, err := receivingBatchStatusAt(line.Expiry, draft.ReceivedDate, today)
 		if err != nil {
 			return receivingLineStoreError{Index: i, Err: err}
 		}
 		if total > maxPostgresInt-subtotal {
-			return errInvalidLineAmounts
+			return receivingLineStoreError{Index: i, Err: errInvalidLineAmounts}
 		}
 		total += subtotal
 		prepared = append(prepared, preparedLine{
@@ -785,49 +825,21 @@ func (h *receivingHandler) list(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Akses ditolak", http.StatusUnauthorized)
 		return
 	}
-	h.listForUser(
-		w,
-		r,
-		user,
-		defaultReceivingForm(),
-		receivingFormErrors{},
-		"",
-		http.StatusOK,
-		r.URL.Query().Get("near") == "1",
-	)
+	h.listForUser(w, r, user, http.StatusOK, r.URL.Query().Get("near") == "1")
 }
 
 func (h *receivingHandler) listForUser(
 	w http.ResponseWriter,
 	r *http.Request,
 	user auth.User,
-	form receivingForm,
-	formErrors receivingFormErrors,
-	formError string,
 	status int,
 	nearExpiry bool,
 ) {
 	data := receivingListPage{
 		PageMeta:   view.NewPageMeta(user, "Penerimaan Barang", "penerimaan"),
 		IsOwner:    user.Role == auth.RolePemilik,
-		Form:       form,
-		FormError:  formError,
 		NearExpiry: nearExpiry,
 		Notice:     receivingNotice(r.URL.Query().Get("status")),
-	}
-	if len(data.Form.Lines) == 0 {
-		data.Form = defaultReceivingForm()
-	}
-	data.Form.Errors = formErrors
-
-	options, err := h.store.Options(r.Context())
-	if err != nil {
-		log.Printf("load receiving options: %v", err)
-		data.OptionsError = "Tidak dapat memuat distributor dan obat untuk formulir penerimaan."
-		status = http.StatusInternalServerError
-	} else {
-		data.Distributors = options.Distributors
-		data.Units = options.Units
 	}
 
 	invoices, err := h.store.List(r.Context())
@@ -852,6 +864,47 @@ func (h *receivingHandler) listForUser(
 	h.renderer.Render(w, status, "templates/penerimaan/receiving_list.html", data)
 }
 
+func (h *receivingHandler) form(w http.ResponseWriter, r *http.Request) {
+	user, ok := middleware.CurrentUser(r.Context())
+	if !ok {
+		http.Error(w, "Akses ditolak", http.StatusUnauthorized)
+		return
+	}
+	h.formForUser(w, r, user, defaultReceivingForm(), receivingFormErrors{}, "", http.StatusOK)
+}
+
+func (h *receivingHandler) formForUser(
+	w http.ResponseWriter,
+	r *http.Request,
+	user auth.User,
+	form receivingForm,
+	formErrors receivingFormErrors,
+	formError string,
+	status int,
+) {
+	data := receivingFormPage{
+		PageMeta:  view.NewPageMeta(user, "Catat Faktur Penerimaan", "penerimaan"),
+		IsOwner:   user.Role == auth.RolePemilik,
+		Form:      form,
+		FormError: formError,
+	}
+	if len(data.Form.Lines) == 0 {
+		data.Form = defaultReceivingForm()
+	}
+	data.Form.Errors = formErrors
+
+	options, err := h.store.Options(r.Context())
+	if err != nil {
+		log.Printf("load receiving options: %v", err)
+		data.OptionsError = "Tidak dapat memuat distributor dan obat untuk formulir penerimaan."
+		status = http.StatusInternalServerError
+	} else {
+		data.Distributors = options.Distributors
+		data.Units = options.Units
+	}
+	h.renderer.Render(w, status, "templates/penerimaan/receiving_form.html", data)
+}
+
 func (h *receivingHandler) create(w http.ResponseWriter, r *http.Request) {
 	user, ok := middleware.CurrentUser(r.Context())
 	if !ok {
@@ -864,42 +917,42 @@ func (h *receivingHandler) create(w http.ResponseWriter, r *http.Request) {
 func (h *receivingHandler) createForUser(w http.ResponseWriter, r *http.Request, user auth.User) {
 	form, draft, formErrors, valid, err := parseReceivingForm(w, r)
 	if err != nil {
-		h.listForUser(w, r, user, form, formErrors, "Formulir tidak dapat dibaca. Isi kembali lalu coba lagi.", http.StatusBadRequest, false)
+		h.formForUser(w, r, user, form, formErrors, "Formulir tidak dapat dibaca. Isi kembali lalu coba lagi.", http.StatusBadRequest)
 		return
 	}
 	if !valid {
-		h.listForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity, false)
+		h.formForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity)
 		return
 	}
 	if err := h.store.Create(r.Context(), user.ID, draft); err != nil {
 		switch {
 		case errors.Is(err, ErrInvoiceExists):
 			formErrors.Invoice = "Nomor faktur sudah terdaftar untuk distributor ini."
-			h.listForUser(w, r, user, form, formErrors, "", http.StatusConflict, false)
+			h.formForUser(w, r, user, form, formErrors, "", http.StatusConflict)
 		case errors.Is(err, ErrSupplierUnavailable):
 			formErrors.Distributor = "Pilih distributor yang masih aktif."
-			h.listForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity, false)
+			h.formForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity)
 		case errors.Is(err, ErrExpiryBeforeReceipt):
 			var lineError receivingLineStoreError
 			if errors.As(err, &lineError) {
 				setReceivingLineFieldError(&form, &lineError, "expiry", "Tanggal kedaluwarsa tidak boleh sebelum tanggal terima.")
 			}
-			h.listForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity, false)
+			h.formForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity)
 		case errors.Is(err, ErrUnitUnavailable):
 			var lineError receivingLineStoreError
 			if errors.As(err, &lineError) {
 				setReceivingLineFieldError(&form, &lineError, "unit", "Pilih obat dan satuan yang masih aktif.")
 			}
-			h.listForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity, false)
+			h.formForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity)
 		case errors.Is(err, errInvalidLineAmounts):
 			var lineError receivingLineStoreError
 			if errors.As(err, &lineError) {
 				setReceivingLineFieldError(&form, &lineError, "quantity", "Jumlah setelah konversi melebihi batas penyimpanan.")
 			}
-			h.listForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity, false)
+			h.formForUser(w, r, user, form, formErrors, "", http.StatusUnprocessableEntity)
 		default:
 			log.Printf("create receiving invoice: %v", err)
-			h.listForUser(w, r, user, form, formErrors, "Tidak dapat menyimpan faktur penerimaan. Coba lagi.", http.StatusInternalServerError, false)
+			h.formForUser(w, r, user, form, formErrors, "Tidak dapat menyimpan faktur penerimaan. Coba lagi.", http.StatusInternalServerError)
 		}
 		return
 	}
@@ -1025,10 +1078,10 @@ func parseReceivingForm(w http.ResponseWriter, r *http.Request) (receivingForm, 
 		return receivingForm{}, receivingDraft{}, receivingFormErrors{}, false, err
 	}
 	form := receivingForm{
-		DistributorID: r.PostForm.Get("id_pbf"),
+		DistributorID: strings.TrimSpace(r.PostForm.Get("id_pbf")),
 		InvoiceNumber: strings.TrimSpace(r.PostForm.Get("no_faktur")),
-		InvoiceDate:   r.PostForm.Get("tanggal_faktur"),
-		ReceivedDate:  r.PostForm.Get("tanggal_terima"),
+		InvoiceDate:   strings.TrimSpace(r.PostForm.Get("tanggal_faktur")),
+		ReceivedDate:  strings.TrimSpace(r.PostForm.Get("tanggal_terima")),
 	}
 	values := []string{
 		"id_obat_satuan",
@@ -1051,11 +1104,11 @@ func parseReceivingForm(w http.ResponseWriter, r *http.Request) (receivingForm, 
 	form.Lines = make([]receivingFormLine, count)
 	for i := range form.Lines {
 		form.Lines[i] = receivingFormLine{
-			UnitID:       r.PostForm[values[0]][i],
+			UnitID:       strings.TrimSpace(r.PostForm[values[0]][i]),
 			BatchNumber:  strings.TrimSpace(r.PostForm[values[1]][i]),
-			Expiry:       r.PostForm[values[2]][i],
-			Quantity:     r.PostForm[values[3]][i],
-			InvoicePrice: r.PostForm[values[4]][i],
+			Expiry:       strings.TrimSpace(r.PostForm[values[2]][i]),
+			Quantity:     strings.TrimSpace(r.PostForm[values[3]][i]),
+			InvoicePrice: strings.TrimSpace(r.PostForm[values[4]][i]),
 		}
 	}
 
@@ -1146,7 +1199,7 @@ func parseReceivingForm(w http.ResponseWriter, r *http.Request) (receivingForm, 
 }
 
 func defaultReceivingForm() receivingForm {
-	today := time.Now().Format(time.DateOnly)
+	today := time.Now().In(wibZone).Format(time.DateOnly)
 	return receivingForm{
 		InvoiceDate:  today,
 		ReceivedDate: today,
@@ -1180,15 +1233,19 @@ func formatRupiahDecimal(amount string) string {
 	if !hasFraction {
 		return view.FormatRupiah(parsedWhole)
 	}
+	fraction = strings.TrimRight(fraction, "0")
+	if fraction == "" {
+		return view.FormatRupiah(parsedWhole)
+	}
 	return view.FormatRupiah(parsedWhole) + "," + fraction
 }
 
 func parseReceivingID(r *http.Request) (int, error) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
 	if err != nil || id < 1 {
 		return 0, errors.New("invalid receiving invoice ID")
 	}
-	return id, nil
+	return int(id), nil
 }
 
 func receivingStatusLabel(status string) string {

@@ -14,8 +14,8 @@
 {{end}}
 
 <section class="sw-panel">
-  <form method="get" action="/pos/riwayat" class="row g-2 mb-3 align-items-end">
-    <div class="col-12 col-lg-5">
+  <form method="get" action="/pos/riwayat" class="sw-filter-grid mb-3">
+    <div class="sw-filter-grow">
       <label for="pos-riwayat-q" class="sw-label">Cari transaksi atau kasir</label>
       <input
         type="search"
@@ -26,7 +26,7 @@
         placeholder="Nomor transaksi atau nama kasir">
     </div>
 
-    <div class="col-6 col-md-4 col-lg-3">
+    <div class="sw-filter-date">
       <label for="pos-riwayat-tanggal" class="sw-label">Tanggal</label>
       <input
         type="date"
@@ -36,7 +36,7 @@
         value="{{.Filter.Tanggal}}">
     </div>
 
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="sw-filter-select">
       <label for="pos-riwayat-status" class="sw-label">Status</label>
       <select class="form-select" id="pos-riwayat-status" name="status">
         <option value="">Semua status</option>
@@ -45,8 +45,8 @@
       </select>
     </div>
 
-    <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
-      <button type="submit" class="sw-btn sw-btn-primary flex-grow-1">
+    <div class="sw-filter-actions">
+      <button type="submit" class="sw-btn sw-btn-primary">
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-magnifying-glass"></use></svg>
         <span>Filter</span>
       </button>

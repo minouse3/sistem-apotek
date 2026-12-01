@@ -51,6 +51,40 @@ type SellableProduct struct {
 	BatchTerdekat  string `json:"batch_terdekat"`
 }
 
+type MedicineCatalogGroup struct {
+	IDObat        int
+	KodeObat      string
+	NamaObat      string
+	LokasiRak     string
+	SatuanDasar   string
+	StokLayak     int
+	BatchTerdekat string
+	Units         []SellableProduct
+}
+
+func GroupProductsByMedicine(products []SellableProduct) []MedicineCatalogGroup {
+	groups := make([]MedicineCatalogGroup, 0)
+	byID := make(map[int]int)
+	for _, p := range products {
+		if idx, ok := byID[p.IDObat]; ok {
+			groups[idx].Units = append(groups[idx].Units, p)
+			continue
+		}
+		byID[p.IDObat] = len(groups)
+		groups = append(groups, MedicineCatalogGroup{
+			IDObat:        p.IDObat,
+			KodeObat:      p.KodeObat,
+			NamaObat:      p.NamaObat,
+			LokasiRak:     p.LokasiRak,
+			SatuanDasar:   p.SatuanDasar,
+			StokLayak:     p.StokLayak,
+			BatchTerdekat: p.BatchTerdekat,
+			Units:         []SellableProduct{p},
+		})
+	}
+	return groups
+}
+
 type CartItemInput struct {
 	IDObatSatuan int `json:"id_obat_satuan"`
 	Jumlah       int `json:"jumlah"`
@@ -142,6 +176,7 @@ type ReceiptDetail struct {
 	WaktuBatalLabel  string
 	NamaPembatal     string
 	HasActiveReturn  bool
+	CanReturn        bool
 	CanKasirVoid     bool
 	CanOwnerCancel   bool
 	Lines            []ReceiptLine
@@ -202,7 +237,7 @@ func (s *PostgresStore) ListSellableProducts(ctx context.Context, keyword string
 		LEFT JOIN batch b ON b.id_obat = o.id_obat
 			AND b.status_batch = 'AKTIF'
 			AND b.stok_tersisa > 0
-			AND b.tanggal_kedaluwarsa > CURRENT_DATE + 30
+			AND b.tanggal_kedaluwarsa > (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30
 		WHERE o.status_aktif = TRUE
 		  AND os.aktif = TRUE
 		  AND os.boleh_dijual = TRUE
@@ -347,23 +382,41 @@ func loadCartRequestsAndBatches(ctx context.Context, q querier, items []CartItem
 	}
 	sort.Ints(obatIDs)
 
-	batchSQL := `
-		SELECT
-			b.id_batch,
-			b.id_obat,
-			b.nomor_batch,
-			TO_CHAR(b.tanggal_kedaluwarsa, 'DD-MM-YYYY'),
-			b.stok_tersisa,
-			b.harga_beli_dasar::text
-		FROM batch b
-		WHERE b.id_obat = ANY($1)
-		  AND b.status_batch = 'AKTIF'
-		  AND b.stok_tersisa > 0
-		  AND b.tanggal_kedaluwarsa > CURRENT_DATE + 30
-		ORDER BY b.id_obat ASC, b.tanggal_kedaluwarsa ASC, b.id_batch ASC
-	`
+	// Lock candidate batches in id_batch ASC order to prevent deadlocks with void, cancel,
+	// return approval, and opname approval, then sort in FEFO order before allocation.
+	var batchSQL string
 	if lockBatches {
-		batchSQL += " FOR UPDATE"
+		batchSQL = `
+			SELECT
+				b.id_batch,
+				b.id_obat,
+				b.nomor_batch,
+				b.tanggal_kedaluwarsa,
+				b.stok_tersisa,
+				b.harga_beli_dasar::text
+			FROM batch b
+			WHERE b.id_obat = ANY($1)
+			  AND b.status_batch = 'AKTIF'
+			  AND b.stok_tersisa > 0
+			  AND b.tanggal_kedaluwarsa > (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30
+			ORDER BY b.id_batch ASC
+			FOR UPDATE
+		`
+	} else {
+		batchSQL = `
+			SELECT
+				b.id_batch,
+				b.id_obat,
+				b.nomor_batch,
+				b.tanggal_kedaluwarsa,
+				b.stok_tersisa
+			FROM batch b
+			WHERE b.id_obat = ANY($1)
+			  AND b.status_batch = 'AKTIF'
+			  AND b.stok_tersisa > 0
+			  AND b.tanggal_kedaluwarsa > (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30
+			ORDER BY b.id_obat ASC, b.tanggal_kedaluwarsa ASC, b.id_batch ASC
+		`
 	}
 
 	batchRows, err := q.Query(ctx, batchSQL, obatIDs)
@@ -372,29 +425,64 @@ func loadCartRequestsAndBatches(ctx context.Context, q querier, items []CartItem
 	}
 	defer batchRows.Close()
 
-	var batches []CandidateBatch
+	type sortableBatch struct {
+		batch  CandidateBatch
+		expiry time.Time
+	}
+	var sorted []sortableBatch
 	for batchRows.Next() {
 		var b CandidateBatch
-		var costText string
-		if err := batchRows.Scan(
-			&b.IDBatch,
-			&b.IDObat,
-			&b.NomorBatch,
-			&b.ExpiryDate,
-			&b.StokTersisa,
-			&costText,
-		); err != nil {
-			return nil, nil, fmt.Errorf("scan candidate batch: %w", err)
+		var exp time.Time
+		if lockBatches {
+			var costText string
+			if err := batchRows.Scan(
+				&b.IDBatch,
+				&b.IDObat,
+				&b.NomorBatch,
+				&exp,
+				&b.StokTersisa,
+				&costText,
+			); err != nil {
+				return nil, nil, fmt.Errorf("scan candidate batch: %w", err)
+			}
+			cost, err := ParseCostTenThousandths(costText)
+			if err != nil {
+				return nil, nil, err
+			}
+			b.CostTenThousand = cost
+		} else {
+			if err := batchRows.Scan(
+				&b.IDBatch,
+				&b.IDObat,
+				&b.NomorBatch,
+				&exp,
+				&b.StokTersisa,
+			); err != nil {
+				return nil, nil, fmt.Errorf("scan candidate batch: %w", err)
+			}
 		}
-		cost, err := ParseCostTenThousandths(costText)
-		if err != nil {
-			return nil, nil, err
-		}
-		b.CostTenThousand = cost
-		batches = append(batches, b)
+		b.ExpiryDate = exp.Format("02-01-2006")
+		sorted = append(sorted, sortableBatch{batch: b, expiry: exp})
 	}
 	if err := batchRows.Err(); err != nil {
 		return nil, nil, err
+	}
+
+	if lockBatches {
+		sort.Slice(sorted, func(i, j int) bool {
+			if sorted[i].batch.IDObat != sorted[j].batch.IDObat {
+				return sorted[i].batch.IDObat < sorted[j].batch.IDObat
+			}
+			if !sorted[i].expiry.Equal(sorted[j].expiry) {
+				return sorted[i].expiry.Before(sorted[j].expiry)
+			}
+			return sorted[i].batch.IDBatch < sorted[j].batch.IDBatch
+		})
+	}
+
+	batches := make([]CandidateBatch, len(sorted))
+	for i, s := range sorted {
+		batches[i] = s.batch
 	}
 
 	return cartLines, batches, nil
@@ -501,6 +589,7 @@ func (s *PostgresStore) Checkout(ctx context.Context, user auth.User, req Checko
 		WHERE id_pengguna = $1 AND status_shift = 'AKTIF'
 		ORDER BY waktu_buka DESC
 		LIMIT 1
+		FOR SHARE
 	`, user.ID).Scan(&foundShift)
 	if err == nil {
 		shiftID = &foundShift
@@ -624,6 +713,12 @@ func (s *PostgresStore) ListReceipts(ctx context.Context, filter ReceiptFilter, 
 		WHERE ($1 = '' OR p.nomor_transaksi ILIKE '%' || $1 || '%' ESCAPE '\' OR u.nama_pengguna ILIKE '%' || $1 || '%' ESCAPE '\')
 		  AND ($2 = '' OR (p.tanggal_penjualan AT TIME ZONE 'Asia/Jakarta')::date = NULLIF($2, '')::date)
 		  AND ($3 = '' OR p.status = $3)
+	`
+	if !includeOwnerFinance {
+		// Kasir receipt search is restricted to the 3-day return/void window.
+		query += ` AND (p.tanggal_penjualan AT TIME ZONE 'Asia/Jakarta')::date >= ((NOW() AT TIME ZONE 'Asia/Jakarta')::date - 3)`
+	}
+	query += `
 		ORDER BY p.tanggal_penjualan DESC, p.id_penjualan DESC
 		LIMIT 100
 	`
@@ -668,7 +763,16 @@ func withinKasirVoidWindow(saleTime, now time.Time) bool {
 		return false
 	}
 	elapsed := now.Sub(saleTime)
-	return elapsed >= 0 && elapsed <= 5*time.Minute
+	return elapsed >= -5*time.Second && elapsed <= 5*time.Minute
+}
+
+func withinReturnWindow(saleTime, now time.Time) bool {
+	saleWIB := saleTime.In(wibLocation)
+	nowWIB := now.In(wibLocation)
+	saleDate := time.Date(saleWIB.Year(), saleWIB.Month(), saleWIB.Day(), 0, 0, 0, 0, wibLocation)
+	nowDate := time.Date(nowWIB.Year(), nowWIB.Month(), nowWIB.Day(), 0, 0, 0, 0, wibLocation)
+	days := int(nowDate.Sub(saleDate) / (24 * time.Hour))
+	return days >= 0 && days <= 3
 }
 
 func (s *PostgresStore) GetReceipt(ctx context.Context, id int, includeOwnerFinance bool) (ReceiptDetail, *OwnerReceiptFinance, error) {
@@ -729,6 +833,10 @@ func (s *PostgresStore) GetReceipt(ctx context.Context, id int, includeOwnerFina
 		return ReceiptDetail{}, nil, fmt.Errorf("get receipt header: %w", err)
 	}
 
+	if !includeOwnerFinance && !withinReturnWindow(ts, s.now()) {
+		return ReceiptDetail{}, nil, ErrReceiptNotFound
+	}
+
 	d.TanggalWIB = ts.In(wibLocation)
 	d.TanggalLabel = d.TanggalWIB.Format("02-01-2006 15:04")
 	d.StatusLabel = statusLabel(d.Status)
@@ -741,6 +849,7 @@ func (s *PostgresStore) GetReceipt(ctx context.Context, id int, includeOwnerFina
 	if namaPembatal != nil {
 		d.NamaPembatal = *namaPembatal
 	}
+	d.CanReturn = d.Status == "SELESAI" && withinReturnWindow(ts, s.now())
 	d.CanOwnerCancel = d.Status == "SELESAI" && !d.HasActiveReturn
 	d.CanKasirVoid = d.CanOwnerCancel && withinKasirVoidWindow(ts, s.now())
 
@@ -848,7 +957,7 @@ func (s *PostgresStore) GetReceipt(ctx context.Context, id int, includeOwnerFina
 
 func (s *PostgresStore) VoidReceipt(ctx context.Context, id int, user auth.User, reason string) error {
 	reason = strings.TrimSpace(reason)
-	if reason == "" || utf8.RuneCountInString(reason) > 1000 {
+	if reason == "" || !utf8.ValidString(reason) || strings.ContainsRune(reason, 0) || utf8.RuneCountInString(reason) > 1000 {
 		return ErrReasonRequired
 	}
 
@@ -935,8 +1044,8 @@ func (s *PostgresStore) VoidReceipt(ctx context.Context, id int, user auth.User,
 			UPDATE batch
 			SET stok_tersisa = stok_tersisa + $1,
 			    status_batch = CASE
-			        WHEN tanggal_kedaluwarsa < CURRENT_DATE THEN 'KEDALUWARSA'
-			        WHEN tanggal_kedaluwarsa <= CURRENT_DATE + 30 THEN 'HAMPIR_ED'
+			        WHEN tanggal_kedaluwarsa < (NOW() AT TIME ZONE 'Asia/Jakarta')::date THEN 'KEDALUWARSA'
+			        WHEN tanggal_kedaluwarsa <= (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30 THEN 'HAMPIR_ED'
 			        ELSE 'AKTIF'
 			    END
 			WHERE id_batch = $2

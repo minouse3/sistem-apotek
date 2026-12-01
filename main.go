@@ -49,6 +49,7 @@ var appTemplates = []string{
 	"templates/karyawan/akun.html",
 	"templates/penerimaan/pbf.html",
 	"templates/penerimaan/receiving_list.html",
+	"templates/penerimaan/receiving_form.html",
 	"templates/penerimaan/receiving_detail.html",
 	"templates/pos/kasir.html",
 	"templates/pos/riwayat.html",
@@ -102,7 +103,7 @@ func run() error {
 		return fmt.Errorf("load static files: %w", err)
 	}
 
-	accounts := auth.New(pool, loginTmpl.Lookup("login.html"), os.Getenv("APP_ENV") == "production")
+	accounts := auth.New(pool, loginTmpl.Lookup("login.html"), os.Getenv("APP_ENV") == "production", os.Getenv("SESSION_SECRET"))
 	shifts := auth.NewShiftService(pool)
 	laporanHandler := laporan.NewHandler(pool, renderer)
 	obatHandler := obat.NewHandler(pool, renderer)

@@ -1,7 +1,4 @@
 {{define "content"}}
-{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
-{{if and .CancelError (not (and .IsOwner (eq .Invoice.Status "DITERIMA") .Invoice.CanCancel))}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.CancelError}}</p>{{end}}
-
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/penerimaan" aria-label="Kembali ke Penerimaan" title="Kembali">
@@ -15,16 +12,22 @@
   <span class="sw-badge {{if eq .Invoice.Status "DIBATALKAN"}}sw-badge-rose{{else}}sw-badge-sage{{end}}">{{.Invoice.StatusLabel}}</span>
 </div>
 
-<section class="sw-panel mb-4">
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if and .CancelError (not (and .IsOwner (eq .Invoice.Status "DITERIMA") .Invoice.CanCancel))}}<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.CancelError}}</p>{{end}}
+
+<section class="sw-panel mb-3">
   <dl class="sw-info-grid">
-    <div><dt>Nomor Faktur</dt><dd class="sw-num fw-semibold">{{.Invoice.InvoiceNumber}}</dd></div>
     <div><dt>Tanggal Faktur</dt><dd class="sw-num">{{.Invoice.InvoiceDate}}</dd></div>
     <div><dt>Tanggal Terima</dt><dd class="sw-num">{{.Invoice.ReceivedDate}}</dd></div>
     {{if .IsOwner}}<div><dt>Total Faktur</dt><dd class="sw-num fw-semibold">{{.Financial.TotalLabel}}</dd></div>{{end}}
+    {{if eq .Invoice.Status "DIBATALKAN"}}
+    {{if .Invoice.CanceledBy}}<div><dt>Dibatalkan Oleh</dt><dd>{{.Invoice.CanceledBy}}{{if .Invoice.CanceledAt}} ({{.Invoice.CanceledAt}} WIB){{end}}</dd></div>{{end}}
+    {{if .Invoice.CancelReason}}<div class="sw-info-wide"><dt>Alasan Pembatalan</dt><dd>{{.Invoice.CancelReason}}</dd></div>{{end}}
+    {{end}}
   </dl>
 </section>
 
-<section class="sw-panel mb-4" aria-labelledby="receiving-detail-title">
+<section class="sw-panel mb-3" aria-labelledby="receiving-detail-title">
   <div class="sw-panel-header">
     <h2 id="receiving-detail-title" class="sw-section-title">Rincian Batch</h2>
   </div>
@@ -79,7 +82,7 @@
 </section>
 
 {{if and .IsOwner (eq .Invoice.Status "DITERIMA")}}
-<section class="sw-panel sw-form-panel" aria-labelledby="receiving-cancel-title">
+<section class="sw-panel" aria-labelledby="receiving-cancel-title">
   <div class="sw-panel-header">
     <h2 id="receiving-cancel-title" class="sw-section-title">Pembatalan Faktur</h2>
   </div>

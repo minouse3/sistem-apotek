@@ -3,7 +3,7 @@
   <h1 class="sw-page-title">Beranda</h1>
 </div>
 
-<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 mb-4">
+<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-3">
   <div class="col">
     <div class="sw-stat-card">
       <div class="sw-stat-label">Obat Aktif</div>
@@ -13,15 +13,8 @@
 
   <div class="col">
     <div class="sw-stat-card">
-      <div class="sw-stat-label">Batch Layak Jual</div>
-      <div class="sw-figure">{{angka .Dashboard.TotalBatchLayak}}</div>
-    </div>
-  </div>
-
-  <div class="col">
-    <div class="sw-stat-card">
-      <div class="sw-stat-label">Total Stok Dasar</div>
-      <div class="sw-figure">{{angka .Dashboard.TotalStokLayak}}</div>
+      <div class="sw-stat-label">Transaksi Hari Ini</div>
+      <div class="sw-figure">{{angka .Dashboard.TransaksiHariIni}}</div>
     </div>
   </div>
 
@@ -44,21 +37,15 @@
       <div class="sw-figure sw-text-amber">{{angka .Dashboard.ZonaKuning}}</div>
     </a>
   </div>
-
-  <div class="col">
-    <div class="sw-stat-card">
-      <div class="sw-stat-label">Transaksi Hari Ini</div>
-      <div class="sw-figure">{{angka .Dashboard.TransaksiHariIni}}</div>
-    </div>
-  </div>
 </div>
 
 {{if .Finance}}
-<section class="sw-panel mb-4" aria-labelledby="heading-keuangan">
+<section class="sw-panel mb-3" aria-labelledby="heading-keuangan">
   <div class="sw-panel-header">
     <h2 id="heading-keuangan" class="sw-section-title">Keuangan Bulan Ini</h2>
-    <a href="/laporan/laba-kotor" class="sw-icon-btn" aria-label="Buka Laporan Laba Kotor" title="Buka Laporan Laba Kotor">
-      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-right"></use></svg>
+    <a href="/laporan/laba-kotor" class="sw-btn sw-btn-secondary sw-btn-sm">
+      <span>Laporan Laba Kotor</span>
+      <svg class="sw-icon" width="15" height="15" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-right"></use></svg>
     </a>
   </div>
   <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
@@ -85,8 +72,9 @@
 <section class="sw-panel" aria-labelledby="heading-perhatian">
   <div class="sw-panel-header">
     <h2 id="heading-perhatian" class="sw-section-title">Batch Perlu Perhatian</h2>
-    <a href="/laporan/hampir-ed" class="sw-icon-btn" aria-label="Lihat semua batch hampir ED" title="Lihat semua batch hampir ED">
-      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-right"></use></svg>
+    <a href="/laporan/hampir-ed" class="sw-btn sw-btn-secondary sw-btn-sm">
+      <span>Lihat Semua</span>
+      <svg class="sw-icon" width="15" height="15" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-right"></use></svg>
     </a>
   </div>
 
@@ -94,21 +82,22 @@
     <table class="sw-table">
       <thead>
         <tr>
-          <th>Kode</th>
-          <th>Nama Obat</th>
-          <th>No. Batch</th>
-          <th>Rak</th>
-          <th>Kedaluwarsa</th>
-          <th class="text-end">Stok</th>
-          <th>Status</th>
-          <th class="text-end">Jejak</th>
+          <th scope="col">Obat</th>
+          <th scope="col">No. Batch</th>
+          <th scope="col">Rak</th>
+          <th scope="col">Kedaluwarsa</th>
+          <th scope="col" class="text-end">Stok</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-end">Jejak</th>
         </tr>
       </thead>
       <tbody>
         {{range .Dashboard.BatchPerluTindak}}
         <tr>
-          <td class="sw-num">{{.KodeObat}}</td>
-          <td class="fw-semibold">{{.NamaObat}}</td>
+          <td>
+            <div class="fw-semibold">{{.NamaObat}}</div>
+            <div class="sw-meta sw-num">{{.KodeObat}}</div>
+          </td>
           <td class="sw-num">{{.NomorBatch}}</td>
           <td>{{.LokasiRak}}</td>
           <td class="sw-num">{{.TanggalKedaluwarsa}}</td>
@@ -122,7 +111,7 @@
         </tr>
         {{else}}
         <tr>
-          <td colspan="8" class="text-center py-4 sw-meta">Tidak ada batch dalam Zona Merah atau Kuning.</td>
+          <td colspan="7" class="text-center py-4 sw-meta">Tidak ada batch dalam Zona Merah atau Kuning.</td>
         </tr>
         {{end}}
       </tbody>

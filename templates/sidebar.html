@@ -9,28 +9,16 @@
       </a>
     </li>
     <li>
-      <a href="/laporan/stok" class="sw-nav-link{{if eq .Active "stok"}} is-active{{end}}"{{if eq .Active "stok"}} aria-current="page"{{end}}>
+      <a href="/laporan/stok" class="sw-nav-link{{if or (eq .Active "stok") (eq .Active "hampir-ed")}} is-active{{end}}"{{if or (eq .Active "stok") (eq .Active "hampir-ed")}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-stack"></use></svg>
         <span>Stok Batch</span>
       </a>
     </li>
-    <li>
-      <a href="/laporan/hampir-ed" class="sw-nav-link{{if eq .Active "hampir-ed"}} is-active{{end}}"{{if eq .Active "hampir-ed"}} aria-current="page"{{end}}>
-        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clock"></use></svg>
-        <span>Batch Hampir ED</span>
-      </a>
-    </li>
     {{if or (eq .Role "pemilik") (eq .Role "kasir")}}
     <li>
-      <a href="/pos" class="sw-nav-link{{if eq .Active "pos"}} is-active{{end}}"{{if eq .Active "pos"}} aria-current="page"{{end}}>
+      <a href="/pos" class="sw-nav-link{{if or (eq .Active "pos") (eq .Active "pos-riwayat")}} is-active{{end}}"{{if or (eq .Active "pos") (eq .Active "pos-riwayat")}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-check-circle"></use></svg>
         <span>Kasir (POS)</span>
-      </a>
-    </li>
-    <li>
-      <a href="/pos/riwayat" class="sw-nav-link{{if eq .Active "pos-riwayat"}} is-active{{end}}"{{if eq .Active "pos-riwayat"}} aria-current="page"{{end}}>
-        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clock-counter-clockwise"></use></svg>
-        <span>Riwayat Transaksi</span>
       </a>
     </li>
     <li>

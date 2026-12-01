@@ -26,7 +26,10 @@ func TestFormatRupiah(t *testing.T) {
 }
 
 func TestFormatRupiahDecimal(t *testing.T) {
-	if got, want := FormatRupiahDecimal(180.5), "Rp180,5000"; got != want {
+	if got, want := FormatRupiahDecimal(300.0), "Rp300"; got != want {
+		t.Fatalf("FormatRupiahDecimal(300.0) = %q, want %q", got, want)
+	}
+	if got, want := FormatRupiahDecimal(180.5), "Rp180,5"; got != want {
 		t.Fatalf("FormatRupiahDecimal(180.5) = %q, want %q", got, want)
 	}
 	if got, want := FormatRupiahDecimal(12500.1234), "Rp12.500,1234"; got != want {

@@ -1,6 +1,4 @@
 {{define "content"}}
-{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
-
 <div class="sw-page-header">
   <h1 class="sw-page-title">Data Obat</h1>
   {{if .BolehKelolaObat}}
@@ -13,13 +11,15 @@
   {{end}}
 </div>
 
+{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
+
 <section class="sw-panel">
-  <form class="row g-2 mb-3 align-items-end" method="get" action="/obat" role="search">
-    <div class="col-12 col-md-6 col-lg-5">
+  <form class="sw-filter-grid mb-3" method="get" action="/obat" role="search">
+    <div class="sw-filter-grow">
       <label class="sw-label" for="q">Cari kode atau nama obat</label>
       <input class="form-control" id="q" name="q" type="search" value="{{.Q}}" maxlength="100" placeholder="Contoh: PCT-500 atau Paracetamol">
     </div>
-    <div class="col-6 col-md-3 col-lg-2">
+    <div class="sw-filter-select">
       <label class="sw-label" for="status">Status</label>
       <select class="form-select" id="status" name="status">
         <option value="aktif"{{if eq .Status "aktif"}} selected{{end}}>Aktif</option>
@@ -27,8 +27,8 @@
         <option value="semua"{{if eq .Status "semua"}} selected{{end}}>Semua</option>
       </select>
     </div>
-    <div class="col-6 col-md-3 col-lg-2 d-flex gap-2">
-      <button class="sw-btn sw-btn-primary flex-grow-1" type="submit" aria-label="Cari obat">
+    <div class="sw-filter-actions">
+      <button class="sw-btn sw-btn-primary" type="submit" aria-label="Cari obat">
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-magnifying-glass"></use></svg>
         <span>Cari</span>
       </button>

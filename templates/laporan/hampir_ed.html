@@ -1,6 +1,11 @@
 {{define "content"}}
 <div class="sw-page-header">
-  <h1 class="sw-page-title">Batch Hampir ED</h1>
+  <div class="d-flex align-items-center gap-3">
+    <a href="/laporan/stok" class="sw-icon-btn sw-no-print" aria-label="Kembali ke Laporan Stok Batch" title="Kembali">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-left"></use></svg>
+    </a>
+    <h1 class="sw-page-title">Batch Hampir ED</h1>
+  </div>
 </div>
 
 {{if .FilterError}}
@@ -9,48 +14,50 @@
 
 <section class="sw-panel">
   <div class="sw-panel-header sw-no-print">
-    <div class="sw-filter-bar" role="navigation" aria-label="Filter zona ED">
-      <a href="/laporan/hampir-ed" class="sw-filter-pill{{if eq .Zona ""}} is-active{{end}}">Perhatian</a>
-      <a href="/laporan/hampir-ed?zona=MERAH" class="sw-filter-pill{{if eq .Zona "MERAH"}} is-active{{end}}">
+    <nav class="sw-filter-bar" aria-label="Filter zona ED">
+      <a href="/laporan/hampir-ed" class="sw-filter-pill{{if eq .Zona ""}} is-active{{end}}"{{if eq .Zona ""}} aria-current="page"{{end}}>Perhatian</a>
+      <a href="/laporan/hampir-ed?zona=MERAH" class="sw-filter-pill{{if eq .Zona "MERAH"}} is-active{{end}}"{{if eq .Zona "MERAH"}} aria-current="page"{{end}}>
         <span>Merah &le; 30 hr</span>
         <span class="sw-badge sw-badge-rose sw-num">{{angka .Zones.Merah}}</span>
       </a>
-      <a href="/laporan/hampir-ed?zona=KUNING" class="sw-filter-pill{{if eq .Zona "KUNING"}} is-active{{end}}">
+      <a href="/laporan/hampir-ed?zona=KUNING" class="sw-filter-pill{{if eq .Zona "KUNING"}} is-active{{end}}"{{if eq .Zona "KUNING"}} aria-current="page"{{end}}>
         <span>Kuning 31-60 hr</span>
         <span class="sw-badge sw-badge-amber sw-num">{{angka .Zones.Kuning}}</span>
       </a>
-      <a href="/laporan/hampir-ed?zona=HIJAU" class="sw-filter-pill{{if eq .Zona "HIJAU"}} is-active{{end}}">
+      <a href="/laporan/hampir-ed?zona=HIJAU" class="sw-filter-pill{{if eq .Zona "HIJAU"}} is-active{{end}}"{{if eq .Zona "HIJAU"}} aria-current="page"{{end}}>
         <span>Hijau &gt; 60 hr</span>
         <span class="sw-badge sw-badge-sage sw-num">{{angka .Zones.Hijau}}</span>
       </a>
-      <a href="/laporan/hampir-ed?zona=SEMUA" class="sw-filter-pill{{if eq .Zona "SEMUA"}} is-active{{end}}">Semua</a>
-    </div>
+      <a href="/laporan/hampir-ed?zona=SEMUA" class="sw-filter-pill{{if eq .Zona "SEMUA"}} is-active{{end}}"{{if eq .Zona "SEMUA"}} aria-current="page"{{end}}>Semua</a>
+    </nav>
   </div>
 
   <div class="sw-table-wrap">
     <table class="sw-table">
       <thead>
         <tr>
-          <th>Kode</th>
-          <th>Nama Obat</th>
-          <th>No. Batch</th>
-          <th>Rak</th>
-          <th>Kedaluwarsa</th>
-          <th class="text-end">Stok</th>
-          <th>Keterangan</th>
-          <th class="text-end sw-no-print">Jejak</th>
+          <th scope="col">Obat</th>
+          <th scope="col">Batch &amp; Rak</th>
+          <th scope="col">Kedaluwarsa</th>
+          <th scope="col" class="text-end">Stok</th>
+          <th scope="col">Keterangan</th>
+          <th scope="col" class="text-end sw-no-print">Jejak</th>
         </tr>
       </thead>
       <tbody>
         {{range .Batches}}
         <tr>
-          <td class="sw-num text-nowrap">{{.KodeObat}}</td>
-          <td class="fw-semibold">{{.NamaObat}}</td>
-          <td class="sw-num text-nowrap">{{.NomorBatch}}</td>
-          <td class="text-nowrap">{{.LokasiRak}}</td>
+          <td>
+            <div class="fw-semibold">{{.NamaObat}}</div>
+            <div class="sw-meta sw-num">{{.KodeObat}}</div>
+          </td>
+          <td class="text-nowrap">
+            <div class="sw-num">{{.NomorBatch}}</div>
+            <div class="sw-meta">{{.LokasiRak}}</div>
+          </td>
           <td class="sw-num text-nowrap">{{.TanggalKedaluwarsa}}</td>
           <td class="text-end sw-num fw-semibold text-nowrap">{{angkaInt .Stok}} {{.SatuanDasar}}</td>
-          <td><span class="sw-badge {{.BadgeClass}}">{{.ZoneLabel}} · {{.ZoneDetail}}</span></td>
+          <td><span class="sw-badge {{.BadgeClass}}">{{.ZoneLabel}} &middot; {{.ZoneDetail}}</span></td>
           <td class="text-end sw-no-print">
             <a href="/laporan/batch/{{.IDBatch}}" class="sw-icon-btn sw-icon-btn-sm" aria-label="Jejak batch {{.NomorBatch}}" title="Jejak batch">
               <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clock-counter-clockwise"></use></svg>
@@ -59,7 +66,7 @@
         </tr>
         {{else}}
         <tr>
-          <td colspan="8" class="text-center py-4 sw-meta">Tidak ada batch pada zona ini.</td>
+          <td colspan="6" class="text-center py-4 sw-meta">Tidak ada batch pada zona ini.</td>
         </tr>
         {{end}}
       </tbody>

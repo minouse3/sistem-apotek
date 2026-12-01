@@ -54,6 +54,13 @@
     paidError.textContent = msg;
     paidError.hidden = !msg;
     paidInput.classList.toggle("is-invalid", Boolean(msg));
+    if (msg) {
+      paidInput.setAttribute("aria-invalid", "true");
+      paidInput.setAttribute("aria-describedby", paidError.id);
+    } else {
+      paidInput.removeAttribute("aria-invalid");
+      paidInput.removeAttribute("aria-describedby");
+    }
   };
 
   const updatePaymentUI = () => {
@@ -250,6 +257,7 @@
     } catch (err) {
       if (err && err.name === "AbortError") return;
       if (previewStatus instanceof HTMLElement) previewStatus.textContent = "";
+      showError("Gagal memeriksa alokasi FEFO. Periksa koneksi lalu coba lagi.");
     }
   };
 
@@ -258,68 +266,74 @@
     catalogBody.replaceChildren();
 
     if (!products || products.length === 0) {
-      const tr = document.createElement("tr");
-      const td = document.createElement("td");
-      td.colSpan = 5;
-      td.className = "text-center py-4 sw-meta";
-      td.textContent = "Tidak ada obat layak jual yang cocok dengan pencarian.";
-      tr.append(td);
-      catalogBody.append(tr);
+      const empty = document.createElement("div");
+      empty.className = "text-center py-4 sw-meta";
+      empty.textContent = "Tidak ada obat layak jual yang cocok dengan pencarian.";
+      catalogBody.append(empty);
       return;
     }
 
+    const groups = [];
+    const byID = new Map();
     products.forEach((p) => {
-      const tr = document.createElement("tr");
-
-      const tdName = document.createElement("td");
-      const nameDiv = document.createElement("div");
-      nameDiv.className = "fw-semibold";
-      nameDiv.textContent = p.nama_obat;
-      const metaDiv = document.createElement("div");
-      metaDiv.className = "sw-meta";
-      metaDiv.textContent = `${p.kode_obat} · ${p.nama_satuan} (${p.faktor_konversi} ${p.satuan_dasar})`;
-      tdName.append(nameDiv, metaDiv);
-
-      const tdRak = document.createElement("td");
-      tdRak.className = "text-nowrap";
-      tdRak.textContent = p.lokasi_rak;
-
-      const tdStok = document.createElement("td");
-      tdStok.className = "text-end sw-num text-nowrap";
-      const stokDiv = document.createElement("div");
-      stokDiv.textContent = `${p.max_paket} ${p.nama_satuan}`;
-      tdStok.append(stokDiv);
-      if (p.batch_terdekat) {
-        const edDiv = document.createElement("div");
-        edDiv.className = "sw-meta";
-        edDiv.textContent = `ED ${p.batch_terdekat}`;
-        tdStok.append(edDiv);
+      if (byID.has(p.id_obat)) {
+        groups[byID.get(p.id_obat)].units.push(p);
+      } else {
+        byID.set(p.id_obat, groups.length);
+        groups.push({ base: p, units: [p] });
       }
+    });
 
-      const tdHarga = document.createElement("td");
-      tdHarga.className = "text-end sw-num fw-semibold text-nowrap";
-      tdHarga.textContent = formatRupiah(p.harga_jual);
+    groups.forEach(({ base, units }) => {
+      const row = document.createElement("div");
+      row.className = "sw-pos-med-row";
+      row.setAttribute("data-pos-med-row", "");
 
-      const tdAction = document.createElement("td");
-      tdAction.className = "text-end";
+      const info = document.createElement("div");
+      info.className = "sw-pos-med-info";
+      const nameDiv = document.createElement("div");
+      nameDiv.className = "sw-pos-med-name";
+      nameDiv.textContent = base.nama_obat;
+      const metaDiv = document.createElement("div");
+      metaDiv.className = "sw-meta sw-num";
+      const edText = base.batch_terdekat ? ` · ED ${base.batch_terdekat}` : "";
+      metaDiv.textContent = `${base.kode_obat} · ${base.lokasi_rak} · Stok ${Number(base.stok_layak || 0).toLocaleString("id-ID")} ${base.satuan_dasar}${edText}`;
+      info.append(nameDiv, metaDiv);
+
+      const ctrlWrap = document.createElement("div");
+      ctrlWrap.className = "sw-pos-med-controls";
+      const select = document.createElement("select");
+      select.className = "form-select sw-pos-unit-select";
+      select.setAttribute("aria-label", `Pilih kemasan ${base.nama_obat}`);
+      select.setAttribute("data-pos-unit", "");
+      units.forEach((u) => {
+        const opt = document.createElement("option");
+        opt.value = String(u.id_obat_satuan);
+        opt.dataset.id = String(u.id_obat_satuan);
+        opt.dataset.nama = u.nama_obat;
+        opt.dataset.satuan = u.nama_satuan;
+        opt.dataset.dasar = u.satuan_dasar;
+        opt.dataset.faktor = String(u.faktor_konversi);
+        opt.dataset.harga = String(u.harga_jual);
+        opt.dataset.max = String(u.max_paket);
+        const factorLabel = u.faktor_konversi > 1 ? ` (${Number(u.faktor_konversi).toLocaleString("id-ID")})` : "";
+        opt.textContent = `${u.nama_satuan}${factorLabel} - ${formatRupiah(u.harga_jual)} (${Number(u.max_paket).toLocaleString("id-ID")})`;
+        select.append(opt);
+      });
+      ctrlWrap.append(select);
+
+      const actionWrap = document.createElement("div");
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "sw-btn sw-btn-secondary sw-btn-sm";
+      btn.className = "sw-btn sw-btn-secondary sw-btn-sm w-100";
       btn.setAttribute("data-pos-add", "");
-      btn.dataset.id = String(p.id_obat_satuan);
-      btn.dataset.nama = p.nama_obat;
-      btn.dataset.satuan = p.nama_satuan;
-      btn.dataset.dasar = p.satuan_dasar;
-      btn.dataset.faktor = String(p.faktor_konversi);
-      btn.dataset.harga = String(p.harga_jual);
-      btn.dataset.max = String(p.max_paket);
       const label = document.createElement("span");
       label.textContent = "Tambah";
       btn.append(createIcon("ph-plus", 15), label);
-      tdAction.append(btn);
+      actionWrap.append(btn);
 
-      tr.append(tdName, tdRak, tdStok, tdHarga, tdAction);
-      catalogBody.append(tr);
+      row.append(info, ctrlWrap, actionWrap);
+      catalogBody.append(row);
     });
   };
 
@@ -352,8 +366,13 @@
       const btn = event.target.closest("[data-pos-add]");
       if (!(btn instanceof HTMLButtonElement)) return;
 
-      const id = parseInt(btn.dataset.id || "", 10);
-      const max = parseInt(btn.dataset.max || "0", 10);
+      const medRow = btn.closest("[data-pos-med-row]");
+      const unitSelect = medRow?.querySelector("[data-pos-unit]");
+      const source = unitSelect instanceof HTMLSelectElement ? unitSelect.selectedOptions[0] : btn;
+      if (!(source instanceof HTMLElement)) return;
+
+      const id = parseInt(source.dataset.id || "", 10);
+      const max = parseInt(source.dataset.max || "0", 10);
       if (!id || max <= 0) return;
 
       const existing = cart.get(id);
@@ -361,17 +380,17 @@
         if (existing.jumlah < max) {
           existing.jumlah += 1;
         } else {
-          showError(`Jumlah ${existing.nama} sudah mencapai stok layak jual.`);
+          showError(`Jumlah ${existing.nama} (${existing.satuan}) sudah mencapai stok layak jual.`);
           return;
         }
       } else {
         cart.set(id, {
           id,
-          nama: btn.dataset.nama || "",
-          satuan: btn.dataset.satuan || "",
-          dasar: btn.dataset.dasar || "",
-          faktor: parseInt(btn.dataset.faktor || "1", 10),
-          harga: parseInt(btn.dataset.harga || "0", 10),
+          nama: source.dataset.nama || "",
+          satuan: source.dataset.satuan || "",
+          dasar: source.dataset.dasar || "",
+          faktor: parseInt(source.dataset.faktor || "1", 10),
+          harga: parseInt(source.dataset.harga || "0", 10),
           max,
           jumlah: 1,
           batches: [],

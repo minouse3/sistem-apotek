@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -67,17 +68,22 @@ func (h *Handler) kasirPage(w http.ResponseWriter, r *http.Request) {
 
 	h.renderer.Render(w, http.StatusOK, "templates/pos/kasir.html", struct {
 		view.PageMeta
-		Products  []SellableProduct
-		LoadError string
+		Products       []SellableProduct
+		MedicineGroups []MedicineCatalogGroup
+		LoadError      string
 	}{
-		PageMeta:  view.NewPageMeta(user, "Kasir (POS)", "pos"),
-		Products:  products,
-		LoadError: loadError,
+		PageMeta:       view.NewPageMeta(user, "Kasir (POS)", "pos"),
+		Products:       products,
+		MedicineGroups: GroupProductsByMedicine(products),
+		LoadError:      loadError,
 	})
 }
 
 func (h *Handler) searchProducts(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if !utf8.ValidString(q) || strings.ContainsRune(q, 0) {
+		q = ""
+	}
 	products, err := h.store.ListSellableProducts(r.Context(), q)
 	if err != nil {
 		log.Printf("pos search products: %v", err)
@@ -142,8 +148,12 @@ func (h *Handler) receiptListPage(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
 	isOwner := user.Role == auth.RolePemilik
 
+	keyword := strings.TrimSpace(r.URL.Query().Get("q"))
+	if !utf8.ValidString(keyword) || strings.ContainsRune(keyword, 0) {
+		keyword = ""
+	}
 	filter := ReceiptFilter{
-		Keyword: strings.TrimSpace(r.URL.Query().Get("q")),
+		Keyword: keyword,
 		Tanggal: strings.TrimSpace(r.URL.Query().Get("tanggal")),
 		Status:  strings.TrimSpace(r.URL.Query().Get("status")),
 	}
@@ -173,7 +183,7 @@ func (h *Handler) receiptListPage(w http.ResponseWriter, r *http.Request) {
 		IsOwner     bool
 		FilterError string
 	}{
-		PageMeta:    view.NewPageMeta(user, "Riwayat Transaksi", "pos-riwayat"),
+		PageMeta:    view.NewPageMeta(user, "Riwayat Transaksi", "pos"),
 		Filter:      filter,
 		Receipts:    receipts,
 		OwnerHPP:    ownerHPP,
@@ -184,11 +194,12 @@ func (h *Handler) receiptListPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) receiptDetailPage(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id64, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	if err != nil || id64 <= 0 {
 		http.NotFound(w, r)
 		return
 	}
+	id := int(id64)
 
 	isOwner := user.Role == auth.RolePemilik
 	receipt, finance, err := h.store.GetReceipt(r.Context(), id, isOwner)
@@ -207,11 +218,12 @@ func (h *Handler) receiptDetailPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) voidReceipt(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id64, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	if err != nil || id64 <= 0 {
 		http.NotFound(w, r)
 		return
 	}
+	id := int(id64)
 
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	if err := r.ParseForm(); err != nil {
@@ -264,7 +276,7 @@ func (h *Handler) renderReceiptDetail(
 		VoidError  string
 		VoidReason string
 	}{
-		PageMeta:   view.NewPageMeta(user, "Struk "+receipt.NomorTransaksi, "pos-riwayat"),
+		PageMeta:   view.NewPageMeta(user, "Struk "+receipt.NomorTransaksi, "pos"),
 		Receipt:    receipt,
 		Finance:    finance,
 		IsOwner:    user.Role == auth.RolePemilik,
@@ -287,7 +299,11 @@ func mapPOSDomainError(err error) (int, string) {
 	case errors.Is(err, ErrInsufficientPay):
 		return http.StatusUnprocessableEntity, "Jumlah bayar tunai kurang dari total belanja."
 	case errors.Is(err, ErrInsufficientStock):
-		return http.StatusUnprocessableEntity, err.Error()
+		msg := strings.TrimPrefix(err.Error(), ErrInsufficientStock.Error()+": ")
+		if msg == "" || msg == ErrInsufficientStock.Error() {
+			msg = "Stok layak jual tidak mencukupi untuk menyelesaikan transaksi."
+		}
+		return http.StatusUnprocessableEntity, msg
 	case errors.Is(err, ErrReasonRequired):
 		return http.StatusUnprocessableEntity, "Masukkan alasan pembatalan maksimal 1.000 karakter."
 	case errors.Is(err, ErrAlreadyCanceled):

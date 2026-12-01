@@ -465,14 +465,18 @@ func (s *PostgresStore) CreateReturn(ctx context.Context, user auth.User, saleID
 	}
 
 	type soldLineInfo struct {
+		idItem       int
 		soldQty      int
 		reservedQty  int
 		itemSubtotal int
 		itemBaseQty  int
+		itemRefunded int
+		itemReserved int
 	}
 	lineRows, err := tx.Query(ctx, `
 		SELECT
 			dp.id_detail,
+			dp.id_item,
 			dp.jumlah_dasar,
 			COALESCE((
 				SELECT SUM(dr.jumlah_dasar)::INT
@@ -482,7 +486,23 @@ func (s *PostgresStore) CreateReturn(ctx context.Context, user auth.User, saleID
 				  AND rp.status IN ('MENUNGGU_PERSETUJUAN', 'DISETUJUI')
 			), 0),
 			ip.subtotal,
-			ip.jumlah_dasar
+			ip.jumlah_dasar,
+			COALESCE((
+				SELECT SUM(dr.subtotal_pengembalian)::INT
+				FROM detail_retur dr
+				JOIN detail_penjualan dp2 ON dp2.id_detail = dr.id_detail
+				JOIN retur_penjualan rp ON rp.id_retur = dr.id_retur
+				WHERE dp2.id_item = ip.id_item
+				  AND rp.status IN ('MENUNGGU_PERSETUJUAN', 'DISETUJUI')
+			), 0),
+			COALESCE((
+				SELECT SUM(dr.jumlah_dasar)::INT
+				FROM detail_retur dr
+				JOIN detail_penjualan dp2 ON dp2.id_detail = dr.id_detail
+				JOIN retur_penjualan rp ON rp.id_retur = dr.id_retur
+				WHERE dp2.id_item = ip.id_item
+				  AND rp.status IN ('MENUNGGU_PERSETUJUAN', 'DISETUJUI')
+			), 0)
 		FROM detail_penjualan dp
 		JOIN item_penjualan ip ON ip.id_item = dp.id_item
 		WHERE ip.id_penjualan = $1
@@ -494,7 +514,7 @@ func (s *PostgresStore) CreateReturn(ctx context.Context, user auth.User, saleID
 	for lineRows.Next() {
 		var idDetail int
 		var info soldLineInfo
-		if err := lineRows.Scan(&idDetail, &info.soldQty, &info.reservedQty, &info.itemSubtotal, &info.itemBaseQty); err != nil {
+		if err := lineRows.Scan(&idDetail, &info.idItem, &info.soldQty, &info.reservedQty, &info.itemSubtotal, &info.itemBaseQty, &info.itemRefunded, &info.itemReserved); err != nil {
 			lineRows.Close()
 			return 0, fmt.Errorf("scan locked sale detail: %w", err)
 		}
@@ -510,6 +530,8 @@ func (s *PostgresStore) CreateReturn(ctx context.Context, user auth.User, saleID
 		subtotal int
 	}
 	ready := make([]readyLine, 0, len(preparedInput))
+	itemAddedQty := make(map[int]int)
+	itemAddedRefund := make(map[int]int)
 	var totalRefund int64
 	for _, in := range preparedInput {
 		info, ok := soldMap[in.IDDetail]
@@ -519,10 +541,25 @@ func (s *PostgresStore) CreateReturn(ctx context.Context, user auth.User, saleID
 		if in.JumlahDasar > info.soldQty-info.reservedQty {
 			return 0, ErrExceedsReturnable
 		}
-		sub, err := computeProportionalRefund(in.JumlahDasar, info.itemSubtotal, info.itemBaseQty)
-		if err != nil {
-			return 0, err
+		remRefund := info.itemSubtotal - info.itemRefunded - itemAddedRefund[info.idItem]
+		if remRefund < 0 {
+			remRefund = 0
 		}
+		remItemQty := info.itemBaseQty - info.itemReserved - itemAddedQty[info.idItem]
+		var sub int
+		if in.JumlahDasar == remItemQty {
+			sub = remRefund
+		} else {
+			sub, err = computeProportionalRefund(in.JumlahDasar, info.itemSubtotal, info.itemBaseQty)
+			if err != nil {
+				return 0, err
+			}
+			if sub > remRefund {
+				sub = remRefund
+			}
+		}
+		itemAddedQty[info.idItem] += in.JumlahDasar
+		itemAddedRefund[info.idItem] += sub
 		totalRefund += int64(sub)
 		if totalRefund > maxPostgresInt {
 			return 0, ErrInvalidLine
@@ -662,7 +699,7 @@ func (s *PostgresStore) GetReturn(ctx context.Context, id int) (ReturnDetail, er
 
 func (s *PostgresStore) ApproveReturn(ctx context.Context, id int, owner auth.User, note string) error {
 	note = strings.TrimSpace(note)
-	if utf8.RuneCountInString(note) > 1000 || strings.ContainsRune(note, 0) {
+	if !utf8.ValidString(note) || utf8.RuneCountInString(note) > 1000 || strings.ContainsRune(note, 0) {
 		return ErrInvalidLine
 	}
 
@@ -762,8 +799,8 @@ func (s *PostgresStore) ApproveReturn(ctx context.Context, id int, owner auth.Us
 			UPDATE batch
 			SET stok_tersisa = stok_tersisa + $1,
 			    status_batch = CASE
-			        WHEN tanggal_kedaluwarsa < CURRENT_DATE THEN 'KEDALUWARSA'
-			        WHEN tanggal_kedaluwarsa <= CURRENT_DATE + 30 THEN 'HAMPIR_ED'
+			        WHEN tanggal_kedaluwarsa < (NOW() AT TIME ZONE 'Asia/Jakarta')::date THEN 'KEDALUWARSA'
+			        WHEN tanggal_kedaluwarsa <= (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30 THEN 'HAMPIR_ED'
 			        ELSE 'AKTIF'
 			    END
 			WHERE id_batch = $2
@@ -819,8 +856,12 @@ func (s *PostgresStore) RejectReturn(ctx context.Context, id int, owner auth.Use
 		return fmt.Errorf("lookup return sale for reject: %w", err)
 	}
 
-	if _, err := tx.Exec(ctx, `SELECT id_penjualan FROM penjualan WHERE id_penjualan = $1 FOR UPDATE`, saleID); err != nil {
+	var saleStatus string
+	if err := tx.QueryRow(ctx, `SELECT status FROM penjualan WHERE id_penjualan = $1 FOR UPDATE`, saleID).Scan(&saleStatus); err != nil {
 		return fmt.Errorf("lock penjualan for reject: %w", err)
+	}
+	if saleStatus != "SELESAI" {
+		return ErrSaleCanceled
 	}
 
 	var status string

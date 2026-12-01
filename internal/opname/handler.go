@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -100,16 +101,23 @@ func (h *Handler) createSession(w http.ResponseWriter, r *http.Request) {
 }
 
 type countFormError struct {
-	BatchID   int
-	StokFisik string
-	Alasan    string
-	Message   string
+	BatchID        int
+	StokFisik      string
+	Alasan         string
+	Message        string
+	KeepCheckpoint bool
+	Checkpoint     int64
+}
+
+func parseOpnameID(r *http.Request) (int, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	return int(id), err == nil && id > 0
 }
 
 func (h *Handler) countPage(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseOpnameID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -119,8 +127,8 @@ func (h *Handler) countPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) recordCount(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseOpnameID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -131,9 +139,11 @@ func (h *Handler) recordCount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	keyword := strings.TrimSpace(r.PostForm.Get("q"))
-	batchID, errBatch := strconv.Atoi(strings.TrimSpace(r.PostForm.Get("id_batch")))
+	batchID64, errBatch := strconv.ParseInt(strings.TrimSpace(r.PostForm.Get("id_batch")), 10, 32)
+	batchID := int(batchID64)
 	stokStr := strings.TrimSpace(r.PostForm.Get("stok_fisik"))
-	stokFisik, errStok := strconv.Atoi(stokStr)
+	stokFisik64, errStok := strconv.ParseInt(stokStr, 10, 32)
+	stokFisik := int(stokFisik64)
 	checkpoint, errCP := strconv.ParseInt(strings.TrimSpace(r.PostForm.Get("checkpoint_mutasi")), 10, 64)
 	alasan := strings.TrimSpace(r.PostForm.Get("alasan_selisih"))
 
@@ -143,15 +153,17 @@ func (h *Handler) recordCount(w http.ResponseWriter, r *http.Request) {
 	}
 	if errStok != nil || stokFisik < 0 || int64(stokFisik) > maxPostgresInt {
 		h.renderCountWorkspace(w, r, http.StatusUnprocessableEntity, user, id, keyword, "", "", countFormError{
-			BatchID:   batchID,
-			StokFisik: stokStr,
-			Alasan:    alasan,
-			Message:   "Isi stok fisik berupa bilangan bulat 0 atau lebih.",
+			BatchID:        batchID,
+			StokFisik:      stokStr,
+			Alasan:         alasan,
+			Message:        "Isi stok fisik berupa bilangan bulat 0 atau lebih.",
+			KeepCheckpoint: true,
+			Checkpoint:     checkpoint,
 		})
 		return
 	}
 
-	err = h.store.RecordCount(r.Context(), id, user, RecordCountInput{
+	err := h.store.RecordCount(r.Context(), id, user, RecordCountInput{
 		IDBatch:          batchID,
 		StokFisik:        stokFisik,
 		AlasanSelisih:    alasan,
@@ -166,26 +178,33 @@ func (h *Handler) recordCount(w http.ResponseWriter, r *http.Request) {
 		if status == http.StatusInternalServerError {
 			log.Printf("record opname count session=%d batch=%d: %v", id, batchID, err)
 		}
-		h.renderCountWorkspace(w, r, status, user, id, keyword, "", "", countFormError{
+		rowErr := countFormError{
 			BatchID:   batchID,
 			StokFisik: stokStr,
 			Alasan:    alasan,
 			Message:   msg,
-		})
+		}
+		if errors.Is(err, ErrReasonRequired) {
+			rowErr.KeepCheckpoint = true
+			rowErr.Checkpoint = checkpoint
+		} else if errors.Is(err, ErrBatchMoved) {
+			rowErr.StokFisik = ""
+		}
+		h.renderCountWorkspace(w, r, status, user, id, keyword, "", "", rowErr)
 		return
 	}
 
 	target := fmt.Sprintf("/opname/%d/hitung?pesan=tersimpan", id)
 	if keyword != "" {
-		target += "&q=" + keyword
+		target += "&q=" + url.QueryEscape(keyword)
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func (h *Handler) submitSession(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseOpnameID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -230,6 +249,15 @@ func (h *Handler) renderCountWorkspace(
 		return
 	}
 
+	if rowErr.KeepCheckpoint && rowErr.BatchID > 0 {
+		for i := range items {
+			if items[i].IDBatch == rowErr.BatchID {
+				items[i].CheckpointMutasi = rowErr.Checkpoint
+				break
+			}
+		}
+	}
+
 	h.renderer.Render(w, status, "templates/opname/hitung.html", struct {
 		view.PageMeta
 		Session   SessionSummary
@@ -251,8 +279,8 @@ func (h *Handler) renderCountWorkspace(
 
 func (h *Handler) detailPage(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseOpnameID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -273,8 +301,8 @@ func (h *Handler) detailPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) approveSession(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseOpnameID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -308,8 +336,8 @@ func (h *Handler) approveSession(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) rejectSession(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseOpnameID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}

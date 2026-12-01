@@ -284,8 +284,7 @@ func (s *PostgresStore) LoadCountWorkspace(ctx context.Context, sessionID int, k
 			ORDER BY d.urutan_penghitungan DESC
 			LIMIT 1
 		) latest ON TRUE
-		WHERE (b.status_batch <> 'HABIS' OR latest.urutan_penghitungan IS NOT NULL)
-		  AND ($2 = '' OR o.kode_obat ILIKE '%' || $2 || '%' ESCAPE '\' OR o.nama_obat ILIKE '%' || $2 || '%' ESCAPE '\' OR b.nomor_batch ILIKE '%' || $2 || '%' ESCAPE '\' OR o.lokasi_rak ILIKE '%' || $2 || '%' ESCAPE '\')
+		WHERE ($2 = '' OR o.kode_obat ILIKE '%' || $2 || '%' ESCAPE '\' OR o.nama_obat ILIKE '%' || $2 || '%' ESCAPE '\' OR b.nomor_batch ILIKE '%' || $2 || '%' ESCAPE '\' OR o.lokasi_rak ILIKE '%' || $2 || '%' ESCAPE '\')
 		ORDER BY o.lokasi_rak ASC, o.nama_obat ASC, b.tanggal_kedaluwarsa ASC, b.id_batch ASC
 		LIMIT 200
 	`, sessionID, keyword)
@@ -570,7 +569,7 @@ func (s *PostgresStore) GetSession(ctx context.Context, sessionID int, isOwner b
 
 func (s *PostgresStore) ApproveSession(ctx context.Context, sessionID int, owner auth.User, note string) error {
 	note = strings.TrimSpace(note)
-	if utf8.RuneCountInString(note) > 1000 || strings.ContainsRune(note, 0) {
+	if !utf8.ValidString(note) || utf8.RuneCountInString(note) > 1000 || strings.ContainsRune(note, 0) {
 		return ErrInvalidCount
 	}
 
@@ -638,8 +637,8 @@ func (s *PostgresStore) ApproveSession(ctx context.Context, sessionID int, owner
 				SET stok_tersisa = $1,
 				    status_batch = CASE
 				        WHEN $1 = 0 THEN 'HABIS'
-				        WHEN tanggal_kedaluwarsa < CURRENT_DATE THEN 'KEDALUWARSA'
-				        WHEN tanggal_kedaluwarsa <= CURRENT_DATE + 30 THEN 'HAMPIR_ED'
+				        WHEN tanggal_kedaluwarsa < (NOW() AT TIME ZONE 'Asia/Jakarta')::date THEN 'KEDALUWARSA'
+				        WHEN tanggal_kedaluwarsa <= (NOW() AT TIME ZONE 'Asia/Jakarta')::date + 30 THEN 'HAMPIR_ED'
 				        ELSE 'AKTIF'
 				    END
 				WHERE id_batch = $2

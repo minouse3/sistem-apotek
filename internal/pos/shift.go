@@ -45,7 +45,7 @@ var shiftNotices = map[string]string{
 
 func (h *ShiftHandler) page(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	h.renderPage(w, r, http.StatusOK, user, shiftNotices[r.URL.Query().Get("pesan")], "", "", "", "")
+	h.renderPage(w, r, http.StatusOK, user, shiftNotices[r.URL.Query().Get("pesan")], "", "", "", "", "")
 }
 
 func (h *ShiftHandler) open(w http.ResponseWriter, r *http.Request) {
@@ -58,18 +58,22 @@ func (h *ShiftHandler) open(w http.ResponseWriter, r *http.Request) {
 
 	saldoStr := strings.TrimSpace(r.PostForm.Get("saldo_awal"))
 	acting := r.PostForm.Get("bertugas_kasir") == "on"
-	saldo, err := strconv.Atoi(saldoStr)
-	if err != nil || saldo < 0 {
-		h.renderPage(w, r, http.StatusUnprocessableEntity, user, "", "Isi saldo awal berupa angka bulat 0 atau lebih.", saldoStr, "", "")
+	saldo64, err := strconv.ParseInt(saldoStr, 10, 32)
+	if err != nil || saldo64 < 0 {
+		h.renderPage(w, r, http.StatusUnprocessableEntity, user, "", "Isi saldo awal berupa angka bulat 0 atau lebih.", "", saldoStr, "", "")
 		return
 	}
 
-	if _, err := h.store.OpenShift(r.Context(), user, saldo, acting); err != nil {
+	if _, err := h.store.OpenShift(r.Context(), user, int(saldo64), acting); err != nil {
 		status, msg := mapShiftError(err)
 		if status == http.StatusInternalServerError {
 			log.Printf("open shift user=%d: %v", user.ID, err)
 		}
-		h.renderPage(w, r, status, user, "", msg, saldoStr, "", "")
+		if errors.Is(err, auth.ErrOwnerDutyRequired) {
+			h.renderPage(w, r, status, user, "", "", msg, saldoStr, "", "")
+			return
+		}
+		h.renderPage(w, r, status, user, "", msg, "", saldoStr, "", "")
 		return
 	}
 
@@ -78,11 +82,12 @@ func (h *ShiftHandler) open(w http.ResponseWriter, r *http.Request) {
 
 func (h *ShiftHandler) close(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id64, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	if err != nil || id64 <= 0 {
 		http.NotFound(w, r)
 		return
 	}
+	id := int(id64)
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Formulir tidak dapat dibaca.", http.StatusBadRequest)
@@ -90,13 +95,13 @@ func (h *ShiftHandler) close(w http.ResponseWriter, r *http.Request) {
 	}
 
 	kasStr := strings.TrimSpace(r.PostForm.Get("kas_fisik_akhir"))
-	kasAkhir, err := strconv.Atoi(kasStr)
-	if err != nil || kasAkhir < 0 {
-		h.renderPage(w, r, http.StatusUnprocessableEntity, user, "", "", "", "Isi kas fisik akhir berupa angka bulat 0 atau lebih.", kasStr)
+	kas64, err := strconv.ParseInt(kasStr, 10, 32)
+	if err != nil || kas64 < 0 {
+		h.renderPage(w, r, http.StatusUnprocessableEntity, user, "", "", "", "", "Isi kas fisik akhir berupa angka bulat 0 atau lebih.", kasStr)
 		return
 	}
 
-	if err := h.store.CloseShift(r.Context(), id, user, kasAkhir); err != nil {
+	if err := h.store.CloseShift(r.Context(), id, user, int(kas64)); err != nil {
 		if errors.Is(err, auth.ErrShiftNotFound) {
 			http.NotFound(w, r)
 			return
@@ -105,7 +110,7 @@ func (h *ShiftHandler) close(w http.ResponseWriter, r *http.Request) {
 		if status == http.StatusInternalServerError {
 			log.Printf("close shift id=%d user=%d: %v", id, user.ID, err)
 		}
-		h.renderPage(w, r, status, user, "", "", "", msg, kasStr)
+		h.renderPage(w, r, status, user, "", "", "", "", msg, kasStr)
 		return
 	}
 
@@ -119,6 +124,7 @@ func (h *ShiftHandler) renderPage(
 	user auth.User,
 	notice string,
 	openError string,
+	openDutyError string,
 	saldoInput string,
 	closeError string,
 	kasInput string,
@@ -137,26 +143,28 @@ func (h *ShiftHandler) renderPage(
 
 	h.renderer.Render(w, status, "templates/pos/shift.html", struct {
 		view.PageMeta
-		ActiveShift *auth.ShiftSummary
-		Shifts      []auth.ShiftSummary
-		IsOwner     bool
-		Notice      string
-		LoadError   string
-		OpenError   string
-		SaldoInput  string
-		CloseError  string
-		KasInput    string
+		ActiveShift   *auth.ShiftSummary
+		Shifts        []auth.ShiftSummary
+		IsOwner       bool
+		Notice        string
+		LoadError     string
+		OpenError     string
+		OpenDutyError string
+		SaldoInput    string
+		CloseError    string
+		KasInput      string
 	}{
-		PageMeta:    view.NewPageMeta(user, "Shift Kasir", "shift"),
-		ActiveShift: active,
-		Shifts:      shifts,
-		IsOwner:     user.Role == auth.RolePemilik,
-		Notice:      notice,
-		LoadError:   loadError,
-		OpenError:   openError,
-		SaldoInput:  saldoInput,
-		CloseError:  closeError,
-		KasInput:    kasInput,
+		PageMeta:      view.NewPageMeta(user, "Shift Kasir", "shift"),
+		ActiveShift:   active,
+		Shifts:        shifts,
+		IsOwner:       user.Role == auth.RolePemilik,
+		Notice:        notice,
+		LoadError:     loadError,
+		OpenError:     openError,
+		OpenDutyError: openDutyError,
+		SaldoInput:    saldoInput,
+		CloseError:    closeError,
+		KasInput:      kasInput,
 	})
 }
 

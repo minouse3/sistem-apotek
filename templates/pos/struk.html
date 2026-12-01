@@ -1,9 +1,4 @@
 {{define "content"}}
-{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3 sw-no-print" role="status">{{.Notice}}</p>{{end}}
-{{if and .VoidError (not (and (eq .Receipt.Status "SELESAI") (not .Receipt.HasActiveReturn) (or .IsOwner .Receipt.CanKasirVoid)))}}
-<p class="sw-notice sw-notice-rose mb-3 sw-no-print" role="alert">{{.VoidError}}</p>
-{{end}}
-
 <div class="sw-page-header sw-no-print">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/pos/riwayat" aria-label="Kembali ke Riwayat Transaksi" title="Kembali">
@@ -15,13 +10,15 @@
     </div>
   </div>
   <div class="sw-header-actions">
-    {{if eq .Receipt.Status "SELESAI"}}
-    <a href="/retur/baru?penjualan={{.Receipt.IDPenjualan}}" class="sw-icon-btn" aria-label="Ajukan retur untuk struk ini" title="Ajukan retur">
+    {{if .Receipt.CanReturn}}
+    <a href="/retur/baru?penjualan={{.Receipt.IDPenjualan}}" class="sw-btn sw-btn-secondary">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-u-up-left"></use></svg>
+      <span>Retur</span>
     </a>
     {{end}}
-    <button type="button" class="sw-icon-btn" data-print-page aria-label="Cetak struk" title="Cetak struk">
+    <button type="button" class="sw-btn sw-btn-secondary" data-print-page>
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-printer"></use></svg>
+      <span>Cetak</span>
     </button>
     <a href="/pos" class="sw-btn sw-btn-primary">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
@@ -30,7 +27,12 @@
   </div>
 </div>
 
-<section class="sw-panel mb-4 sw-receipt-print">
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3 sw-no-print" role="status">{{.Notice}}</p>{{end}}
+{{if and .VoidError (not (and (eq .Receipt.Status "SELESAI") (not .Receipt.HasActiveReturn) (or .IsOwner .Receipt.CanKasirVoid)))}}
+<p class="sw-notice sw-notice-rose mb-3 sw-no-print" role="alert">{{.VoidError}}</p>
+{{end}}
+
+<section class="sw-panel mb-3 sw-receipt-print">
   <div class="sw-panel-header">
     <h2 class="sw-section-title">Apotek Sumber Waras</h2>
     <span class="sw-badge {{if eq .Receipt.Status "DIBATALKAN"}}sw-badge-rose{{else}}sw-badge-sage{{end}}">{{.Receipt.StatusLabel}}</span>
@@ -54,7 +56,7 @@
       <thead>
         <tr>
           <th scope="col">Obat &amp; Batch FEFO</th>
-          <th scope="col" class="text-end">Qty</th>
+          <th scope="col" class="text-end">Jumlah</th>
           <th scope="col" class="text-end">Harga</th>
           <th scope="col" class="text-end">Subtotal</th>
         </tr>
@@ -87,7 +89,7 @@
 </section>
 
 {{if and .IsOwner .Finance}}
-<section class="sw-panel mb-4 sw-no-print" aria-labelledby="receipt-owner-finance-title">
+<section class="sw-panel mb-3 sw-no-print" aria-labelledby="receipt-owner-finance-title">
   <div class="sw-panel-header">
     <h2 id="receipt-owner-finance-title" class="sw-section-title">Ringkasan Pemilik</h2>
   </div>
@@ -99,7 +101,7 @@
 {{end}}
 
 {{if eq .Receipt.Status "SELESAI"}}
-<section class="sw-panel sw-form-panel sw-no-print" aria-labelledby="receipt-void-title">
+<section class="sw-panel sw-no-print" aria-labelledby="receipt-void-title">
   <div class="sw-panel-header">
     <h2 id="receipt-void-title" class="sw-section-title">Pembatalan Transaksi (Void)</h2>
   </div>

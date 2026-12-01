@@ -60,7 +60,7 @@ func newHandler(store distributorStore, renderer pageRenderer) http.Handler {
 	handler := &pbfHandler{store: store, renderer: renderer}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /pbf", handler.list)
-	mux.HandleFunc("GET /pbf/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /pbf/{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/pbf", http.StatusSeeOther)
 	})
 	mux.HandleFunc("POST /pbf", handler.create)
@@ -276,11 +276,11 @@ func validateDistributorName(name string) string {
 }
 
 func parseDistributorID(r *http.Request) (int, error) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
 	if err != nil || id < 1 {
 		return 0, errors.New("invalid distributor ID")
 	}
-	return id, nil
+	return int(id), nil
 }
 
 func noticeFor(status string) string {

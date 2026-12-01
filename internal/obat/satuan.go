@@ -82,6 +82,8 @@ func bacaNamaSatuan(r *http.Request) (string, string) {
 	switch {
 	case nama == "":
 		return nama, "Isi nama satuan."
+	case !teksAman(nama):
+		return nama, "Nama satuan mengandung karakter yang tidak valid."
 	case utf8.RuneCountInString(nama) > 50:
 		return nama, "Nama satuan maksimal 50 karakter."
 	}

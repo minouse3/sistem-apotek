@@ -6,8 +6,9 @@
 <div class="sw-page-header">
   <h1 class="sw-page-title">Kasir (POS)</h1>
   <div class="sw-header-actions">
-    <a href="/pos/riwayat" class="sw-icon-btn" aria-label="Riwayat Transaksi" title="Riwayat Transaksi">
+    <a href="/pos/riwayat" class="sw-btn sw-btn-secondary">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clock-counter-clockwise"></use></svg>
+      <span>Riwayat</span>
     </a>
   </div>
 </div>
@@ -27,7 +28,7 @@
 
     <div class="mb-3">
       <label class="sw-label" for="pos-search">Cari kode atau nama obat</label>
-      <div class="input-group">
+      <div class="sw-pos-search-wrap">
         <input
           type="search"
           class="form-control"
@@ -35,60 +36,44 @@
           placeholder="Ketik kode atau nama obat (F2)"
           autocomplete="off"
           data-pos-search>
-        <button type="button" class="sw-btn sw-btn-secondary" data-pos-search-clear hidden>Bersihkan</button>
+        <button type="button" class="sw-pos-search-clear" data-pos-search-clear aria-label="Bersihkan pencarian" title="Bersihkan" hidden>&times;</button>
       </div>
     </div>
 
     <p class="sw-notice mb-3" role="status" data-pos-catalog-status hidden></p>
 
-    <div class="sw-table-wrap">
-      <table class="sw-table">
-        <thead>
-          <tr>
-            <th scope="col">Obat &amp; Kemasan</th>
-            <th scope="col">Rak</th>
-            <th scope="col" class="text-end">Stok Layak</th>
-            <th scope="col" class="text-end">Harga Jual</th>
-            <th scope="col" class="text-end">Tambah</th>
-          </tr>
-        </thead>
-        <tbody data-pos-catalog-body>
-          {{range .Products}}
-          <tr>
-            <td>
-              <div class="fw-semibold">{{.NamaObat}}</div>
-              <div class="sw-meta">{{.KodeObat}} &middot; {{.NamaSatuan}} ({{angkaInt .FaktorKonversi}} {{.SatuanDasar}})</div>
-            </td>
-            <td class="text-nowrap">{{.LokasiRak}}</td>
-            <td class="text-end sw-num text-nowrap">
-              <div>{{angkaInt .MaxPaket}} {{.NamaSatuan}}</div>
-              {{if .BatchTerdekat}}<div class="sw-meta">ED {{.BatchTerdekat}}</div>{{end}}
-            </td>
-            <td class="text-end sw-num fw-semibold text-nowrap">{{rupiahInt .HargaJual}}</td>
-            <td class="text-end">
-              <button
-                type="button"
-                class="sw-btn sw-btn-secondary sw-btn-sm"
-                data-pos-add
-                data-id="{{.IDObatSatuan}}"
-                data-nama="{{.NamaObat}}"
-                data-satuan="{{.NamaSatuan}}"
-                data-dasar="{{.SatuanDasar}}"
-                data-faktor="{{.FaktorKonversi}}"
-                data-harga="{{.HargaJual}}"
-                data-max="{{.MaxPaket}}">
-                <svg class="sw-icon" width="15" height="15" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
-                <span>Tambah</span>
-              </button>
-            </td>
-          </tr>
-          {{else}}
-          <tr>
-            <td colspan="5" class="text-center py-4 sw-meta">Belum ada obat dengan stok layak jual.</td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+    <div class="sw-pos-catalog" data-pos-catalog-body>
+      {{range .MedicineGroups}}
+      <div class="sw-pos-med-row" data-pos-med-row>
+        <div class="sw-pos-med-info">
+          <div class="sw-pos-med-name">{{.NamaObat}}</div>
+          <div class="sw-meta sw-num">{{.KodeObat}} &middot; {{.LokasiRak}} &middot; Stok {{angkaInt .StokLayak}} {{.SatuanDasar}}{{if .BatchTerdekat}} &middot; ED {{.BatchTerdekat}}{{end}}</div>
+        </div>
+        <div class="sw-pos-med-controls">
+          <select class="form-select sw-pos-unit-select" aria-label="Pilih kemasan {{.NamaObat}}" data-pos-unit>
+            {{range .Units}}
+            <option
+              value="{{.IDObatSatuan}}"
+              data-id="{{.IDObatSatuan}}"
+              data-nama="{{.NamaObat}}"
+              data-satuan="{{.NamaSatuan}}"
+              data-dasar="{{.SatuanDasar}}"
+              data-faktor="{{.FaktorKonversi}}"
+              data-harga="{{.HargaJual}}"
+              data-max="{{.MaxPaket}}">{{.NamaSatuan}}{{if gt .FaktorKonversi 1}} ({{angkaInt .FaktorKonversi}}){{end}} - {{rupiahInt .HargaJual}} ({{angkaInt .MaxPaket}})</option>
+            {{end}}
+          </select>
+        </div>
+        <div>
+          <button type="button" class="sw-btn sw-btn-secondary sw-btn-sm w-100" data-pos-add>
+            <svg class="sw-icon" width="15" height="15" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
+            <span>Tambah</span>
+          </button>
+        </div>
+      </div>
+      {{else}}
+      <div class="text-center py-4 sw-meta">Belum ada obat dengan stok layak jual.</div>
+      {{end}}
     </div>
   </section>
 
@@ -101,7 +86,7 @@
     <div class="sw-notice sw-notice-rose mb-3" role="alert" data-pos-error hidden></div>
 
     <div data-pos-cart-empty class="py-4 text-center sw-meta">
-      Keranjang masih kosong. Pilih obat di sebelah kiri untuk memulai transaksi.
+      Keranjang masih kosong. Pilih obat dari daftar untuk memulai transaksi.
     </div>
 
     <div data-pos-cart-content hidden>
@@ -136,7 +121,7 @@
             inputmode="numeric"
             placeholder="0"
             data-pos-paid>
-          <p class="sw-field-error" id="pos-cash-error" data-pos-paid-error hidden></p>
+          <p class="sw-field-error" id="pos-cash-error" role="alert" data-pos-paid-error hidden></p>
           <div class="d-flex justify-content-between align-items-center mt-2">
             <span class="sw-meta">Kembalian</span>
             <strong class="sw-num" data-pos-change>Rp0</strong>

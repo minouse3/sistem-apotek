@@ -109,8 +109,28 @@ func TestWithinKasirVoidWindow(t *testing.T) {
 	if withinKasirVoidWindow(sale, sale.Add(5*time.Minute+time.Second)) {
 		t.Fatal("expected void after 5 minutes to be rejected")
 	}
+	if !withinKasirVoidWindow(sale, sale.Add(-2*time.Second)) {
+		t.Fatal("expected small 2-second clock skew to be tolerated")
+	}
 	if withinKasirVoidWindow(sale, sale.Add(4*time.Minute)) {
 		t.Fatal("expected void across midnight WIB calendar day to be rejected")
+	}
+}
+
+func TestGroupProductsByMedicine(t *testing.T) {
+	groups := GroupProductsByMedicine([]SellableProduct{
+		{IDObatSatuan: 1, IDObat: 10, KodeObat: "PCT", NamaObat: "Paracetamol", SatuanDasar: "tablet", NamaSatuan: "tablet", FaktorKonversi: 1, HargaJual: 500, StokLayak: 100},
+		{IDObatSatuan: 2, IDObat: 10, KodeObat: "PCT", NamaObat: "Paracetamol", SatuanDasar: "tablet", NamaSatuan: "strip", FaktorKonversi: 10, HargaJual: 4800, StokLayak: 100},
+		{IDObatSatuan: 3, IDObat: 20, KodeObat: "AMX", NamaObat: "Amoxicillin", SatuanDasar: "kapsul", NamaSatuan: "kapsul", FaktorKonversi: 1, HargaJual: 1000, StokLayak: 50},
+	})
+	if len(groups) != 2 {
+		t.Fatalf("expected 2 medicine groups, got %d", len(groups))
+	}
+	if groups[0].NamaObat != "Paracetamol" || len(groups[0].Units) != 2 {
+		t.Fatalf("unexpected first group: %+v", groups[0])
+	}
+	if groups[1].NamaObat != "Amoxicillin" || len(groups[1].Units) != 1 {
+		t.Fatalf("unexpected second group: %+v", groups[1])
 	}
 }
 

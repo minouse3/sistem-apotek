@@ -263,7 +263,7 @@ func (h *Handler) ExpiringBatches(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := expiryPageData{
-		PageMeta:    view.NewPageMeta(user, "Zonasi & Batch Hampir ED", "hampir-ed"),
+		PageMeta:    view.NewPageMeta(user, "Batch Hampir ED", "stok"),
 		Zona:        zona,
 		Zones:       zones,
 		FilterError: filterErr,
@@ -298,11 +298,12 @@ func (h *Handler) BatchAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	idBatch, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || idBatch <= 0 {
+	idBatch64, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	if err != nil || idBatch64 <= 0 {
 		http.Error(w, "ID batch tidak valid.", http.StatusBadRequest)
 		return
 	}
+	idBatch := int(idBatch64)
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -374,6 +375,8 @@ func parseDateRange(r *http.Request, now time.Time) (string, string, string, str
 	return mulai, akhir, keyword, ""
 }
 
+var wibZone = time.FixedZone("WIB", 7*60*60)
+
 func (h *Handler) GrossProfit(w http.ResponseWriter, r *http.Request) {
 	user, ok := middleware.CurrentUser(r.Context())
 	if !ok {
@@ -381,7 +384,7 @@ func (h *Handler) GrossProfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	mulai, akhir, keyword, filterErr := parseDateRange(r, time.Now())
+	mulai, akhir, keyword, filterErr := parseDateRange(r, time.Now().In(wibZone))
 
 	data := grossProfitPageData{
 		PageMeta:     view.NewPageMeta(user, "Laporan Laba Kotor", "laba-kotor"),
@@ -419,7 +422,7 @@ func (h *Handler) GrossProfit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ExportGrossProfitCSV(w http.ResponseWriter, r *http.Request) {
-	mulai, akhir, keyword, filterErr := parseDateRange(r, time.Now())
+	mulai, akhir, keyword, filterErr := parseDateRange(r, time.Now().In(wibZone))
 	if filterErr != "" {
 		http.Error(w, filterErr, http.StatusBadRequest)
 		return

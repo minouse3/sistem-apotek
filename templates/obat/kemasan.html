@@ -1,6 +1,4 @@
 {{define "content"}}
-{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
-
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/obat/{{.Obat.ID}}" aria-label="Kembali ke detail obat" title="Kembali">
@@ -8,10 +6,12 @@
     </a>
     <div>
       <h1 class="sw-page-title">{{.Title}}</h1>
-      <p class="sw-page-subtitle">{{.Obat.Nama}} · {{.Obat.SatuanDasar}}</p>
+      <p class="sw-page-subtitle">{{.Obat.Nama}} &middot; {{.Obat.SatuanDasar}}</p>
     </div>
   </div>
 </div>
+
+{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
 
 {{if .Ditolak}}
 <section class="sw-panel sw-form-panel">
@@ -25,7 +25,7 @@
       {{if .Baru}}
       <label class="sw-label" for="id_satuan">Satuan kemasan</label>
       <select class="form-select{{if index .Errors "id_satuan"}} is-invalid{{end}}" id="id_satuan" name="id_satuan"
-        {{if index .Errors "id_satuan"}}aria-describedby="id_satuan-error"{{end}}>
+        {{if index .Errors "id_satuan"}}aria-invalid="true" aria-describedby="id_satuan-error"{{end}}>
         <option value="">Pilih satuan</option>
         {{$pilih := .Isian.IDSatuan}}{{$dasar := .Obat.IDDasar}}
         {{range .Satuan}}{{if ne .ID $dasar}}<option value="{{.ID}}"{{if eq .ID $pilih}} selected{{end}}>{{.Nama}}</option>{{end}}{{end}}
@@ -42,6 +42,7 @@
       <input class="form-control sw-num{{if index .Errors "faktor_konversi"}} is-invalid{{end}}" id="faktor_konversi"
         name="faktor_konversi" value="{{.Isian.Faktor}}" inputmode="numeric" maxlength="7"
         {{if .KunciFaktor}}readonly{{end}}
+        {{if index .Errors "faktor_konversi"}}aria-invalid="true"{{end}}
         {{if or .Dasar .KunciFaktor (index .Errors "faktor_konversi")}}aria-describedby="{{if or .Dasar .KunciFaktor}}faktor-help{{end}}{{if index .Errors "faktor_konversi"}} faktor-error{{end}}"{{end}}>
       {{if .Dasar}}<p class="sw-field-help" id="faktor-help">Satuan dasar selalu berisi 1.</p>
       {{else if .KunciFaktor}}<p class="sw-field-help" id="faktor-help">Terkunci karena obat sudah memiliki stok atau transaksi.</p>{{end}}
@@ -53,7 +54,7 @@
       <label class="sw-label" for="harga_jual">Harga jual per kemasan (Rp)</label>
       <input class="form-control sw-num{{if index .Errors "harga_jual"}} is-invalid{{end}}" id="harga_jual" name="harga_jual"
         value="{{.Isian.Harga}}" inputmode="numeric" maxlength="11"
-        {{if index .Errors "harga_jual"}}aria-describedby="harga_jual-error"{{end}}>
+        {{if index .Errors "harga_jual"}}aria-invalid="true" aria-describedby="harga_jual-error"{{end}}>
       {{with index .Errors "harga_jual"}}<p class="sw-field-error" id="harga_jual-error">{{.}}</p>{{end}}
       {{else}}
       <div class="sw-label">Harga jual</div>

@@ -1,6 +1,4 @@
 {{define "content"}}
-{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
-
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/obat" aria-label="Kembali ke Data Obat" title="Kembali">
@@ -12,23 +10,27 @@
     </div>
   </div>
   <div class="sw-header-actions">
-    <a class="sw-icon-btn" href="/laporan/stok?q={{.Obat.Kode}}" aria-label="Lihat stok batch obat ini" title="Lihat stok batch">
+    <a class="sw-btn sw-btn-secondary" href="/laporan/stok?q={{.Obat.Kode}}">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-stack"></use></svg>
+      <span>Stok Batch</span>
     </a>
     {{if .BolehKelolaObat}}
-    <a class="sw-icon-btn sw-icon-btn-primary" href="/obat/{{.Obat.ID}}/ubah" aria-label="Ubah data obat" title="Ubah data obat">
+    <a class="sw-btn sw-btn-primary" href="/obat/{{.Obat.ID}}/ubah">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-pencil"></use></svg>
+      <span>Ubah</span>
     </a>
     <form method="post" action="/obat/{{.Obat.ID}}/status" class="m-0">
       {{if .Obat.Aktif}}
       <input type="hidden" name="aktif" value="false">
-      <button class="sw-icon-btn sw-icon-btn-danger" type="submit" aria-label="Nonaktifkan obat" title="Nonaktifkan obat">
+      <button class="sw-btn sw-btn-danger-outline" type="submit">
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-prohibit"></use></svg>
+        <span>Nonaktifkan</span>
       </button>
       {{else}}
       <input type="hidden" name="aktif" value="true">
-      <button class="sw-icon-btn" type="submit" aria-label="Aktifkan kembali obat" title="Aktifkan kembali">
+      <button class="sw-btn sw-btn-secondary" type="submit">
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-check-circle"></use></svg>
+        <span>Aktifkan</span>
       </button>
       {{end}}
     </form>
@@ -36,7 +38,9 @@
   </div>
 </div>
 
-<section class="sw-panel mb-4">
+{{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
+
+<section class="sw-panel mb-3">
   <dl class="sw-info-grid">
     <div>
       <dt>Status</dt>
@@ -69,8 +73,9 @@
   <div class="sw-panel-header">
     <h2 class="sw-section-title">Kemasan &amp; Harga Jual</h2>
     {{if .BolehKelolaObat}}{{if or .Pemilik (not .PunyaRiwayat)}}
-    <a class="sw-icon-btn" href="/obat/{{.Obat.ID}}/kemasan/baru" aria-label="Tambah satuan kemasan" title="Tambah satuan kemasan">
-      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
+    <a class="sw-btn sw-btn-secondary sw-btn-sm" href="/obat/{{.Obat.ID}}/kemasan/baru">
+      <svg class="sw-icon" width="15" height="15" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-plus"></use></svg>
+      <span>Tambah Kemasan</span>
     </a>
     {{end}}{{end}}
   </div>
@@ -88,7 +93,7 @@
           <th scope="col" class="text-end">Harga Jual</th>
           <th scope="col">Kasir</th>
           <th scope="col">Status</th>
-          {{if $.BolehKelolaObat}}<th scope="col" class="text-end">Ubah</th>{{end}}
+          {{if and $.BolehKelolaObat (or $.Pemilik (not $.PunyaRiwayat))}}<th scope="col" class="text-end">Ubah</th>{{end}}
         </tr>
       </thead>
       <tbody>
@@ -99,7 +104,7 @@
           <td class="text-end sw-num fw-semibold">{{rupiahInt .Harga}}</td>
           <td>{{if .BolehDijual}}Ya{{else}}Tidak{{end}}</td>
           <td>{{if .Aktif}}<span class="sw-badge sw-badge-sage">Aktif</span>{{else}}<span class="sw-badge sw-badge-neutral">Nonaktif</span>{{end}}</td>
-          {{if $.BolehKelolaObat}}
+          {{if and $.BolehKelolaObat (or $.Pemilik (not $.PunyaRiwayat))}}
           <td class="text-end">
             <a class="sw-icon-btn sw-icon-btn-sm" href="/obat/{{$.Obat.ID}}/kemasan/{{.ID}}/ubah" aria-label="Ubah kemasan {{.NamaSatuan}}" title="Ubah kemasan">
               <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-pencil"></use></svg>

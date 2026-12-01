@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -44,7 +45,12 @@ func (role Role) valid() bool {
 	return role == RolePemilik || role == RoleStaf || role == RoleKasir
 }
 
-func tokenHash(token string) string {
+func (s *Service) tokenHash(token string) string {
+	if len(s.sessionSecret) > 0 {
+		mac := hmac.New(sha256.New, s.sessionSecret)
+		_, _ = mac.Write([]byte(token))
+		return hex.EncodeToString(mac.Sum(nil))
+	}
 	digest := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(digest[:])
 }
@@ -84,7 +90,7 @@ func (s *Service) signIn(ctx context.Context, username, password string) (string
 		)
 		INSERT INTO sessions (id_pengguna, token_hash, expires_at)
 		SELECT id_pengguna, $3, $4 FROM signed_in
-		RETURNING expires_at`, id, hash, tokenHash(token), expiresAt).Scan(&expiresAt)
+		RETURNING expires_at`, id, hash, s.tokenHash(token), expiresAt).Scan(&expiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", time.Time{}, errInvalidCredentials
 	}
@@ -107,7 +113,7 @@ func (s *Service) SessionUser(r *http.Request) (User, error) {
 		JOIN pengguna u USING (id_pengguna)
 		JOIN role r USING (id_role)
 		WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status_aktif`,
-		tokenHash(cookie.Value)).Scan(&user.ID, &user.Name, &user.Role)
+		s.tokenHash(cookie.Value)).Scan(&user.ID, &user.Name, &user.Role)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !user.Role.valid()) {
 		return User{}, ErrNoSession
 	}

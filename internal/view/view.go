@@ -108,6 +108,10 @@ func FormatRupiahDecimal(v float64) string {
 	if neg {
 		prefix = "-Rp"
 	}
+	fracStr = strings.TrimRight(fracStr, "0")
+	if fracStr == "" {
+		return prefix + FormatInt(whole)
+	}
 	return prefix + FormatInt(whole) + "," + fracStr
 }
 
@@ -116,6 +120,16 @@ func FormatSigned(n int) string {
 		return "+" + FormatInt(int64(n))
 	}
 	return FormatInt(int64(n))
+}
+
+func FormatSignedRupiah(n int) string {
+	if n > 0 {
+		return "+Rp" + FormatInt(int64(n))
+	}
+	if n < 0 {
+		return "-Rp" + FormatInt(int64(-n))
+	}
+	return "Rp0"
 }
 
 func FormatWIB(t *time.Time) string {
@@ -133,6 +147,7 @@ func FuncMap() template.FuncMap {
 		"angka":         FormatInt,
 		"angkaInt":      func(n int) string { return FormatInt(int64(n)) },
 		"signed":        FormatSigned,
+		"signedRupiah":  FormatSignedRupiah,
 		"persen":        func(v float64) string { return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + "%" },
 		"labelRole":     RoleLabel,
 		"waktuWIB":      FormatWIB,

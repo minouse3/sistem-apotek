@@ -17,10 +17,20 @@ type Service struct {
 	pool          *pgxpool.Pool
 	loginTemplate *template.Template
 	secureCookies bool
+	sessionSecret []byte
 }
 
-func New(pool *pgxpool.Pool, loginTemplate *template.Template, secureCookies bool) *Service {
-	return &Service{pool: pool, loginTemplate: loginTemplate, secureCookies: secureCookies}
+func New(pool *pgxpool.Pool, loginTemplate *template.Template, secureCookies bool, sessionSecret ...string) *Service {
+	var secret []byte
+	if len(sessionSecret) > 0 && sessionSecret[0] != "" {
+		secret = []byte(sessionSecret[0])
+	}
+	return &Service{
+		pool:          pool,
+		loginTemplate: loginTemplate,
+		secureCookies: secureCookies,
+		sessionSecret: secret,
+	}
 }
 
 type loginData struct {
@@ -66,7 +76,7 @@ func (s *Service) SubmitLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Service) Logout(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err == nil {
-		if _, err := s.pool.Exec(r.Context(), `DELETE FROM sessions WHERE token_hash = $1`, tokenHash(cookie.Value)); err != nil {
+		if _, err := s.pool.Exec(r.Context(), `DELETE FROM sessions WHERE token_hash = $1`, s.tokenHash(cookie.Value)); err != nil {
 			log.Printf("logout: %v", err)
 			http.Error(w, "Tidak dapat keluar saat ini. Coba lagi.", http.StatusInternalServerError)
 			return

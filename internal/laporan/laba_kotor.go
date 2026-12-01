@@ -79,10 +79,13 @@ func GetGrossProfit(
 			COALESCE(SUM(p.total_hpp), 0),
 			COALESCE(SUM(tr.total_pengembalian), 0),
 			COALESCE(SUM(hr.hpp_retur_masuk), 0),
-			(SELECT COALESCE(SUM(ROUND(stok_tersisa * harga_beli_dasar)), 0)::BIGINT
-			 FROM batch
-			 WHERE stok_tersisa > 0
-			   AND tanggal_kedaluwarsa > CURRENT_DATE + 30)
+			(SELECT COALESCE(SUM(ROUND(b.stok_tersisa * b.harga_beli_dasar)), 0)::BIGINT
+			 FROM batch b
+			 JOIN obat o ON o.id_obat = b.id_obat
+			 WHERE o.status_aktif = TRUE
+			   AND b.status_batch = 'AKTIF'
+			   AND b.stok_tersisa > 0
+			   AND b.tanggal_kedaluwarsa > CURRENT_DATE + 30)
 		FROM penjualan_periode p
 		LEFT JOIN total_retur tr ON tr.id_penjualan = p.id_penjualan
 		LEFT JOIN hpp_retur hr ON hr.id_penjualan = p.id_penjualan

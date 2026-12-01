@@ -41,6 +41,12 @@ func TestSafeCSVCellNeutralizesFormulas(t *testing.T) {
 	if got := safeCSVCell(" +1+1"); got != "' +1+1" {
 		t.Errorf("got %q, want ' +1+1", got)
 	}
+	if got := safeCSVCell("\t123"); got != "'\t123" {
+		t.Errorf("got %q, want leading tab neutralized", got)
+	}
+	if got := safeCSVCell("\n=1+1"); got != "'\n=1+1" {
+		t.Errorf("got %q, want leading newline neutralized", got)
+	}
 	if got := safeCSVCell("Paracetamol 500 mg"); got != "Paracetamol 500 mg" {
 		t.Errorf("got %q, want unchanged", got)
 	}

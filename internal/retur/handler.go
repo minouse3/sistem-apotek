@@ -90,10 +90,12 @@ func (h *Handler) listPage(w http.ResponseWriter, r *http.Request) {
 }
 
 type newReturnLineForm struct {
-	Qty     string
-	Kondisi string
-	Status  string
-	Alasan  string
+	Qty       string
+	Kondisi   string
+	Status    string
+	Alasan    string
+	QtyErr    string
+	AlasanErr string
 }
 
 func (h *Handler) newPage(w http.ResponseWriter, r *http.Request) {
@@ -155,11 +157,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	saleID, err := strconv.Atoi(strings.TrimSpace(r.PostForm.Get("id_penjualan")))
-	if err != nil || saleID <= 0 {
+	saleID64, err := strconv.ParseInt(strings.TrimSpace(r.PostForm.Get("id_penjualan")), 10, 32)
+	if err != nil || saleID64 <= 0 {
 		http.Error(w, "ID transaksi tidak valid.", http.StatusBadRequest)
 		return
 	}
+	saleID := int(saleID64)
 
 	detailIDs := r.PostForm["detail_id"]
 	lineValues := make(map[int]newReturnLineForm, len(detailIDs))
@@ -167,35 +170,46 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var validationErr string
 
 	for _, idStr := range detailIDs {
-		id, err := strconv.Atoi(strings.TrimSpace(idStr))
-		if err != nil || id <= 0 {
+		id64, err := strconv.ParseInt(strings.TrimSpace(idStr), 10, 32)
+		if err != nil || id64 <= 0 {
 			continue
 		}
+		id := int(id64)
 		qtyStr := strings.TrimSpace(r.PostForm.Get(fmt.Sprintf("qty_%d", id)))
 		kondisi := strings.TrimSpace(r.PostForm.Get(fmt.Sprintf("kondisi_%d", id)))
 		statusStok := strings.TrimSpace(r.PostForm.Get(fmt.Sprintf("status_stok_%d", id)))
 		alasan := strings.TrimSpace(r.PostForm.Get(fmt.Sprintf("alasan_%d", id)))
-		lineValues[id] = newReturnLineForm{
+		entry := newReturnLineForm{
 			Qty:     qtyStr,
 			Kondisi: kondisi,
 			Status:  statusStok,
 			Alasan:  alasan,
 		}
 		if qtyStr == "" || qtyStr == "0" {
+			lineValues[id] = entry
 			continue
 		}
-		qty, err := strconv.Atoi(qtyStr)
-		if err != nil || qty <= 0 {
-			validationErr = "Jumlah retur harus berupa bilangan bulat positif."
-			break
+		qty64, err := strconv.ParseInt(qtyStr, 10, 32)
+		if err != nil || qty64 <= 0 {
+			entry.QtyErr = "Isi bilangan bulat positif."
+			if validationErr == "" {
+				validationErr = "Periksa jumlah retur yang ditandai."
+			}
+			lineValues[id] = entry
+			continue
 		}
 		if alasan == "" {
-			validationErr = "Isi alasan retur untuk setiap baris yang diretur."
-			break
+			entry.AlasanErr = "Alasan retur wajib diisi."
+			if validationErr == "" {
+				validationErr = "Isi alasan retur untuk setiap baris yang diretur."
+			}
+			lineValues[id] = entry
+			continue
 		}
+		lineValues[id] = entry
 		lines = append(lines, CreateLineInput{
 			IDDetail:    id,
-			JumlahDasar: qty,
+			JumlahDasar: int(qty64),
 			AlasanRetur: alasan,
 			KondisiObat: kondisi,
 			StatusStok:  statusStok,
@@ -234,9 +248,12 @@ func (h *Handler) renderCreateError(
 	formError string,
 ) {
 	var selectedSale *SaleForReturn
+	var sales []EligibleSale
 	sale, err := h.store.LoadSaleForReturn(r.Context(), saleID)
 	if err == nil {
 		selectedSale = &sale
+	} else {
+		sales, _ = h.store.SearchEligibleSales(r.Context(), "")
 	}
 	h.renderer.Render(w, status, "templates/retur/baru.html", struct {
 		view.PageMeta
@@ -248,16 +265,22 @@ func (h *Handler) renderCreateError(
 		ListError    string
 	}{
 		PageMeta:     view.NewPageMeta(user, "Ajukan Retur Penjualan", "retur"),
+		Sales:        sales,
 		SelectedSale: selectedSale,
 		LineValues:   lineValues,
 		FormError:    formError,
 	})
 }
 
+func parseReturnID(r *http.Request) (int, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	return int(id), err == nil && id > 0
+}
+
 func (h *Handler) detailPage(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseReturnID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -278,8 +301,8 @@ func (h *Handler) detailPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseReturnID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -313,8 +336,8 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) reject(w http.ResponseWriter, r *http.Request) {
 	user, _ := middleware.CurrentUser(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || id <= 0 {
+	id, ok := parseReturnID(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}

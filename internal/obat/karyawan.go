@@ -87,9 +87,9 @@ func (h *Handler) tampilFormKaryawan(w http.ResponseWriter, r *http.Request, sta
 		gagal(w, "daftar role", err)
 		return
 	}
-	title := "Ubah akun karyawan"
+	title := "Ubah Akun Karyawan"
 	if data.Baru {
-		title = "Tambah akun karyawan"
+		title = "Tambah Akun Karyawan"
 	}
 	data.Halaman = h.halaman(r, title, "karyawan")
 	data.Halaman.Pesan = ""
@@ -119,12 +119,17 @@ func bacaIsianKaryawan(r *http.Request) (isianKaryawan, map[string]string) {
 		Username: strings.ToLower(strings.TrimSpace(r.PostForm.Get("username"))),
 		Email:    strings.TrimSpace(r.PostForm.Get("email")),
 	}
-	isian.IDRole, _ = strconv.Atoi(r.PostForm.Get("id_role"))
+	idRole, errRole := strconv.ParseInt(r.PostForm.Get("id_role"), 10, 32)
+	if errRole == nil && idRole > 0 {
+		isian.IDRole = int(idRole)
+	}
 
 	errs := map[string]string{}
 	switch {
 	case isian.Nama == "":
 		errs["nama_pengguna"] = "Isi nama lengkap."
+	case !teksAman(isian.Nama):
+		errs["nama_pengguna"] = "Nama mengandung karakter yang tidak valid."
 	case utf8.RuneCountInString(isian.Nama) > 100:
 		errs["nama_pengguna"] = "Nama maksimal 100 karakter."
 	}
@@ -133,7 +138,7 @@ func bacaIsianKaryawan(r *http.Request) (isianKaryawan, map[string]string) {
 	}
 	if isian.Email != "" {
 		addr, err := mail.ParseAddress(isian.Email)
-		if err != nil || addr.Address != isian.Email || len(isian.Email) > 150 {
+		if err != nil || !teksAman(isian.Email) || addr.Address != isian.Email || len(isian.Email) > 150 {
 			errs["email"] = "Isi alamat email yang valid, misalnya nama@contoh.com, atau kosongkan."
 		}
 	}
@@ -161,18 +166,52 @@ func bacaPassword(r *http.Request, wajib bool, errs map[string]string) string {
 	return password
 }
 
-func errorUnikKaryawan(err error, errs map[string]string) bool {
+func errorUnikKaryawan(err error, errs map[string]string) int {
 	switch {
 	case pelanggaranUnik(err, "pengguna_username_key"):
 		errs["username"] = "Username ini sudah dipakai. Pilih username lain."
+		return http.StatusConflict
 	case pelanggaranUnik(err, "pengguna_email_key"):
 		errs["email"] = "Email ini sudah dipakai akun lain."
+		return http.StatusConflict
 	case fkGagal(err):
 		errs["id_role"] = "Peran tidak ditemukan. Pilih ulang."
+		return http.StatusUnprocessableEntity
 	default:
-		return false
+		return 0
 	}
-	return true
+}
+
+var errPemilikTerakhir = errors.New("cannot remove last active owner")
+
+func cekBukanPemilikTerakhir(ctx context.Context, tx pgx.Tx, targetID int) error {
+	rows, err := tx.Query(ctx, `
+		SELECT u.id_pengguna
+		FROM pengguna u
+		JOIN role r USING (id_role)
+		WHERE r.nama_role = 'pemilik' AND u.status_aktif
+		ORDER BY u.id_pengguna ASC
+		FOR UPDATE OF u`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	var activeOwners []int
+	for rows.Next() {
+		var oid int
+		if err := rows.Scan(&oid); err != nil {
+			return err
+		}
+		activeOwners = append(activeOwners, oid)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(activeOwners) == 1 && activeOwners[0] == targetID {
+		return errPemilikTerakhir
+	}
+	return nil
 }
 
 func (h *Handler) simpanKaryawanBaru(w http.ResponseWriter, r *http.Request) {
@@ -196,8 +235,8 @@ func (h *Handler) simpanKaryawanBaru(w http.ResponseWriter, r *http.Request) {
 		INSERT INTO pengguna (id_role, nama_pengguna, username, email, password_hash)
 		VALUES ($1, $2, $3, NULLIF($4, ''), $5)`,
 		isian.IDRole, isian.Nama, isian.Username, isian.Email, string(hash))
-	if errorUnikKaryawan(err, errs) {
-		h.tampilFormKaryawan(w, r, http.StatusConflict, data)
+	if status := errorUnikKaryawan(err, errs); status != 0 {
+		h.tampilFormKaryawan(w, r, status, data)
 		return
 	}
 	if err != nil {
@@ -277,6 +316,15 @@ func (h *Handler) simpanUbahKaryawan(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+		var roleBaru auth.Role
+		if err := tx.QueryRow(r.Context(), `SELECT nama_role FROM role WHERE id_role = $1`, isian.IDRole).Scan(&roleBaru); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if roleBaru != auth.RolePemilik {
+			if err := cekBukanPemilikTerakhir(r.Context(), tx, id); err != nil {
+				return err
+			}
+		}
 		tag, err := tx.Exec(r.Context(), `
 			UPDATE pengguna
 			SET nama_pengguna = $2, username = $3, email = NULLIF($4, ''), id_role = $5,
@@ -297,9 +345,14 @@ func (h *Handler) simpanUbahKaryawan(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		http.NotFound(w, r)
-	case errorUnikKaryawan(err, errs):
+	case errors.Is(err, errPemilikTerakhir):
+		errs["id_role"] = "Minimal satu akun Pemilik aktif harus tetap tersedia."
 		h.tampilFormKaryawan(w, r, http.StatusConflict, data)
 	case err != nil:
+		if status := errorUnikKaryawan(err, errs); status != 0 {
+			h.tampilFormKaryawan(w, r, status, data)
+			return
+		}
 		gagal(w, "ubah karyawan", err)
 	default:
 		http.Redirect(w, r, "/karyawan?pesan=karyawan-ubah", http.StatusSeeOther)
@@ -325,9 +378,18 @@ func (h *Handler) ubahStatusKaryawan(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Anda tidak bisa menonaktifkan akun sendiri.", http.StatusForbidden)
 		return
 	}
-	aktif := r.PostForm.Get("aktif") == "true"
+	aktif, valid := bacaAktif(r.PostForm.Get("aktif"))
+	if !valid {
+		http.Error(w, "Status akun tidak valid.", http.StatusUnprocessableEntity)
+		return
+	}
 
 	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+		if !aktif {
+			if err := cekBukanPemilikTerakhir(r.Context(), tx, id); err != nil {
+				return err
+			}
+		}
 		tag, err := tx.Exec(r.Context(), `
 			UPDATE pengguna SET status_aktif = $2, updated_at = now()
 			WHERE id_pengguna = $1`, id, aktif)
@@ -344,6 +406,10 @@ func (h *Handler) ubahStatusKaryawan(w http.ResponseWriter, r *http.Request) {
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.NotFound(w, r)
+		return
+	}
+	if errors.Is(err, errPemilikTerakhir) {
+		http.Error(w, "Minimal satu akun Pemilik aktif harus tetap tersedia.", http.StatusConflict)
 		return
 	}
 	if err != nil {

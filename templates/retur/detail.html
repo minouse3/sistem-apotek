@@ -1,9 +1,4 @@
 {{define "content"}}
-{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
-{{if and .ActionError (not (and .IsOwner (eq .Return.Status "MENUNGGU_PERSETUJUAN")))}}
-<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ActionError}}</p>
-{{end}}
-
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
     <a class="sw-icon-btn" href="/retur" aria-label="Kembali ke Retur Penjualan" title="Kembali">
@@ -17,7 +12,12 @@
   <span class="sw-badge {{.Return.BadgeClass}}">{{.Return.StatusLabel}}</span>
 </div>
 
-<section class="sw-panel mb-4">
+{{if .Notice}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Notice}}</p>{{end}}
+{{if and .ActionError (not (and .IsOwner (eq .Return.Status "MENUNGGU_PERSETUJUAN")))}}
+<p class="sw-notice sw-notice-rose mb-3" role="alert">{{.ActionError}}</p>
+{{end}}
+
+<section class="sw-panel mb-3">
   <dl class="sw-info-grid">
     <div><dt>Waktu Pengajuan</dt><dd class="sw-num">{{.Return.TanggalReturLabel}} WIB</dd></div>
     <div><dt>Pengaju</dt><dd>{{.Return.NamaPengaju}}</dd></div>
@@ -31,7 +31,7 @@
   </dl>
 </section>
 
-<section class="sw-panel mb-4">
+<section class="sw-panel mb-3">
   <div class="sw-panel-header">
     <h2 class="sw-section-title">Rincian Obat Diretur</h2>
   </div>
@@ -45,7 +45,7 @@
           <th scope="col">Kondisi</th>
           <th scope="col">Status Stok</th>
           <th scope="col">Alasan</th>
-          <th scope="col" class="text-end">Refund</th>
+          <th scope="col" class="text-end">Pengembalian</th>
         </tr>
       </thead>
       <tbody>
@@ -74,12 +74,12 @@
 </section>
 
 {{if and .IsOwner (eq .Return.Status "MENUNGGU_PERSETUJUAN")}}
-<section class="sw-panel sw-form-panel" aria-labelledby="retur-approval-title">
+<section class="sw-panel" aria-labelledby="retur-approval-title">
   <div class="sw-panel-header">
     <h2 id="retur-approval-title" class="sw-section-title">Persetujuan Pemilik</h2>
   </div>
   <form method="post" action="/retur/{{.Return.IDRetur}}/approve" novalidate>
-    <label class="sw-label" for="retur-owner-note">Catatan penyetuju <span class="sw-label-note">(wajib diisi saat menolak)</span></label>
+    <label class="sw-label" for="retur-owner-note">Catatan pemilik <span class="sw-label-note">(wajib diisi saat menolak)</span></label>
     <textarea
       class="form-control{{if .ActionError}} is-invalid{{end}}"
       id="retur-owner-note"
