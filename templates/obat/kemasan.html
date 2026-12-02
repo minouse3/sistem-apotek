@@ -49,12 +49,16 @@
       {{with index .Errors "faktor_konversi"}}<p class="sw-field-error" id="faktor-error">{{.}}</p>{{end}}
     </div>
 
-    <div class="col-sm-6">
+    <div class="col-12 col-sm-6">
       {{if .Pemilik}}
-      <label class="sw-label" for="harga_jual">Harga jual per kemasan (Rp)</label>
-      <input class="form-control sw-num{{if index .Errors "harga_jual"}} is-invalid{{end}}" id="harga_jual" name="harga_jual"
-        value="{{.Isian.Harga}}" inputmode="numeric" maxlength="11"
-        {{if index .Errors "harga_jual"}}aria-invalid="true" aria-describedby="harga_jual-error"{{end}}>
+      <label class="sw-label" for="harga_jual">Harga jual per kemasan</label>
+      <div class="sw-rupiah-field">
+        <span class="sw-rupiah-prefix" aria-hidden="true">Rp</span>
+        <input class="form-control sw-num{{if index .Errors "harga_jual"}} is-invalid{{end}}" id="harga_jual" name="harga_jual"
+          type="text" value="{{.Isian.Harga}}" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="0"
+          data-rupiah-input
+          {{if index .Errors "harga_jual"}}aria-invalid="true" aria-describedby="harga_jual-error"{{end}}>
+      </div>
       {{with index .Errors "harga_jual"}}<p class="sw-field-error" id="harga_jual-error">{{.}}</p>{{end}}
       {{else}}
       <div class="sw-label">Harga jual</div>

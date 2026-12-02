@@ -234,7 +234,7 @@ ON CONFLICT (nama_role) DO NOTHING;
 
 -- Local demo only; the public password is documented in README.MD.
 INSERT INTO pengguna (id_role, nama_pengguna, username, password_hash)
-SELECT id_role, 'Pemilik Demo', 'pemilik', '$2a$10$KL1PbMRsYCcKB/GKIvZKiOoQyzqQb5s9KfCO87SMKoC34C4.13fqa'
+SELECT id_role, 'Pemilik Demo', 'pemilik', '$2a$10$K2ZIyw2hwTP4wCFHrsA2.eX9RGoCl2sUC3xKtJOlFAkdiRiaMBo0K'
 FROM role
 WHERE nama_role = 'pemilik'
 ON CONFLICT (username) DO NOTHING;

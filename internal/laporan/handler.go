@@ -99,10 +99,10 @@ func parseStockFilter(r *http.Request) (StockFilter, string) {
 	}
 
 	switch filter.Zona {
-	case "", ZoneMerah, ZoneKuning, ZoneHijau, ZoneHabis:
+	case "", ZonePerhatian, ZoneMerah, ZoneKuning, ZoneHijau, ZoneHabis:
 	default:
 		filter.Zona = ""
-		return filter, "Filter zona ED tidak dikenali. Pilih Merah, Kuning, Hijau, atau Habis."
+		return filter, "Filter zona ED tidak dikenali. Pilih Perhatian, Merah, Kuning, Hijau, atau Habis."
 	}
 
 	switch filter.Status {
@@ -228,61 +228,18 @@ func (h *Handler) ExportBatchStockCSV(w http.ResponseWriter, r *http.Request) {
 	writer.Flush()
 }
 
-type expiryPageData struct {
-	view.PageMeta
-	Zona        string
-	Zones       ZoneSummary
-	Batches     []ExpiringBatch
-	FilterError string
-}
-
 func (h *Handler) ExpiringBatches(w http.ResponseWriter, r *http.Request) {
-	user, ok := middleware.CurrentUser(r.Context())
-	if !ok {
-		http.Error(w, "Sesi pengguna tidak ditemukan.", http.StatusInternalServerError)
-		return
-	}
-
 	zona := strings.TrimSpace(r.URL.Query().Get("zona"))
-	var filterErr string
+	target := "/laporan/stok?zona=PERHATIAN"
 	switch zona {
-	case "", "SEMUA", ZoneMerah, ZoneKuning, ZoneHijau:
-	default:
-		zona = ""
-		filterErr = "Pilihan zona ED tidak valid. Gunakan Merah, Kuning, Hijau, atau Semua."
+	case "", ZonePerhatian:
+		target = "/laporan/stok?zona=PERHATIAN"
+	case "SEMUA":
+		target = "/laporan/stok"
+	case ZoneMerah, ZoneKuning, ZoneHijau, ZoneHabis:
+		target = "/laporan/stok?zona=" + zona
 	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-
-	zones, err := GetZoneSummary(ctx, h.pool)
-	if err != nil {
-		log.Printf("get expiry zone summary: %v", err)
-		http.Error(w, "Gagal memuat ringkasan zona ED.", http.StatusInternalServerError)
-		return
-	}
-
-	data := expiryPageData{
-		PageMeta:    view.NewPageMeta(user, "Batch Hampir ED", "stok"),
-		Zona:        zona,
-		Zones:       zones,
-		FilterError: filterErr,
-	}
-
-	statusCode := http.StatusOK
-	if filterErr != "" {
-		statusCode = http.StatusBadRequest
-	} else {
-		batches, err := GetExpiringBatches(ctx, h.pool, zona)
-		if err != nil {
-			log.Printf("get expiring batches: %v", err)
-			http.Error(w, "Gagal memuat peringatan kedaluwarsa.", http.StatusInternalServerError)
-			return
-		}
-		data.Batches = batches
-	}
-
-	h.renderer.Render(w, statusCode, "templates/laporan/hampir_ed.html", data)
+	http.Redirect(w, r, target, http.StatusFound)
 }
 
 type batchAuditPageData struct {

@@ -1,6 +1,5 @@
 {{define "nav_items"}}
 <div class="sw-nav-group">
-  <div class="sw-group-label sw-nav-group-label">Menu Utama</div>
   <ul class="sw-nav-list">
     <li>
       <a href="/" class="sw-nav-link{{if eq .Active "dashboard"}} is-active{{end}}"{{if eq .Active "dashboard"}} aria-current="page"{{end}}>
@@ -8,13 +7,13 @@
         <span>Beranda</span>
       </a>
     </li>
-    <li>
-      <a href="/laporan/stok" class="sw-nav-link{{if or (eq .Active "stok") (eq .Active "hampir-ed")}} is-active{{end}}"{{if or (eq .Active "stok") (eq .Active "hampir-ed")}} aria-current="page"{{end}}>
-        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-stack"></use></svg>
-        <span>Stok Batch</span>
-      </a>
-    </li>
-    {{if or (eq .Role "pemilik") (eq .Role "kasir")}}
+  </ul>
+</div>
+
+{{if or (eq .Role "pemilik") (eq .Role "kasir")}}
+<div class="sw-nav-group">
+  <div class="sw-group-label sw-nav-group-label">Penjualan</div>
+  <ul class="sw-nav-list">
     <li>
       <a href="/pos" class="sw-nav-link{{if or (eq .Active "pos") (eq .Active "pos-riwayat")}} is-active{{end}}"{{if or (eq .Active "pos") (eq .Active "pos-riwayat")}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-check-circle"></use></svg>
@@ -33,7 +32,19 @@
         <span>Shift Kasir</span>
       </a>
     </li>
-    {{end}}
+  </ul>
+</div>
+{{end}}
+
+<div class="sw-nav-group">
+  <div class="sw-group-label sw-nav-group-label">Inventaris</div>
+  <ul class="sw-nav-list">
+    <li>
+      <a href="/laporan/stok" class="sw-nav-link{{if or (eq .Active "stok") (eq .Active "hampir-ed")}} is-active{{end}}"{{if or (eq .Active "stok") (eq .Active "hampir-ed")}} aria-current="page"{{end}}>
+        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-stack"></use></svg>
+        <span>Stok Batch</span>
+      </a>
+    </li>
     {{if or (eq .Role "pemilik") (eq .Role "staf")}}
     <li>
       <a href="/penerimaan" class="sw-nav-link{{if eq .Active "penerimaan"}} is-active{{end}}"{{if eq .Active "penerimaan"}} aria-current="page"{{end}}>
@@ -48,33 +59,33 @@
       </a>
     </li>
     {{end}}
-    {{if eq .Role "pemilik"}}
+  </ul>
+</div>
+
+{{if eq .Role "pemilik"}}
+<div class="sw-nav-group">
+  <div class="sw-group-label sw-nav-group-label">Keuangan</div>
+  <ul class="sw-nav-list">
     <li>
       <a href="/laporan/laba-kotor" class="sw-nav-link{{if eq .Active "laba-kotor"}} is-active{{end}}"{{if eq .Active "laba-kotor"}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-chart-bar"></use></svg>
         <span>Laporan Laba Kotor</span>
       </a>
     </li>
-    {{end}}
   </ul>
 </div>
+{{end}}
 
 <div class="sw-nav-group">
   <div class="sw-group-label sw-nav-group-label">Master Data</div>
   <ul class="sw-nav-list">
     <li>
-      <a href="/obat" class="sw-nav-link{{if eq .Active "obat"}} is-active{{end}}"{{if eq .Active "obat"}} aria-current="page"{{end}}>
+      <a href="/obat" class="sw-nav-link{{if or (eq .Active "obat") (eq .Active "satuan")}} is-active{{end}}"{{if or (eq .Active "obat") (eq .Active "satuan")}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-pill"></use></svg>
         <span>Data Obat</span>
       </a>
     </li>
     {{if or (eq .Role "pemilik") (eq .Role "staf")}}
-    <li>
-      <a href="/satuan" class="sw-nav-link{{if eq .Active "satuan"}} is-active{{end}}"{{if eq .Active "satuan"}} aria-current="page"{{end}}>
-        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-package"></use></svg>
-        <span>Satuan</span>
-      </a>
-    </li>
     <li>
       <a href="/pbf" class="sw-nav-link{{if eq .Active "pbf"}} is-active{{end}}"{{if eq .Active "pbf"}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-truck"></use></svg>
@@ -86,29 +97,24 @@
     <li>
       <a href="/karyawan" class="sw-nav-link{{if eq .Active "karyawan"}} is-active{{end}}"{{if eq .Active "karyawan"}} aria-current="page"{{end}}>
         <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-users"></use></svg>
-        <span>Akun Karyawan</span>
+        <span>Manajemen Akun</span>
       </a>
     </li>
     {{end}}
-    <li>
-      <a href="/akun" class="sw-nav-link{{if eq .Active "akun"}} is-active{{end}}"{{if eq .Active "akun"}} aria-current="page"{{end}}>
-        <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-user-circle"></use></svg>
-        <span>Akun Saya</span>
-      </a>
-    </li>
   </ul>
 </div>
 {{end}}
 
 {{define "user_footer"}}
 <div class="sw-sidebar-footer">
-  <div class="sw-user">
+  <a href="/akun" class="sw-user sw-user-link{{if eq .Active "akun"}} is-active{{end}}"{{if eq .Active "akun"}} aria-current="page"{{end}} title="Akun Saya">
     <div class="sw-user-avatar" aria-hidden="true">{{.Initial}}</div>
     <div class="sw-user-info">
       <strong>{{.UserName}}</strong>
       <small>{{.RoleLabel}}</small>
     </div>
-  </div>
+    <svg class="sw-icon sw-user-chevron" width="15" height="15" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-user-circle"></use></svg>
+  </a>
   <form method="post" action="/logout">
     <button class="sw-btn sw-btn-secondary w-100 sw-logout-btn" type="submit">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-sign-out"></use></svg>

@@ -20,6 +20,7 @@ import (
 type Handler struct {
 	pool     *pgxpool.Pool
 	renderer *view.Renderer
+	accounts *auth.Service
 }
 
 type Halaman struct {
@@ -34,8 +35,12 @@ func (h Halaman) BolehKelolaObat() bool {
 	return h.User.Role == auth.RolePemilik || h.User.Role == auth.RoleStaf
 }
 
-func NewHandler(pool *pgxpool.Pool, renderer *view.Renderer) *Handler {
-	return &Handler{pool: pool, renderer: renderer}
+func NewHandler(pool *pgxpool.Pool, renderer *view.Renderer, accounts ...*auth.Service) *Handler {
+	var svc *auth.Service
+	if len(accounts) > 0 {
+		svc = accounts[0]
+	}
+	return &Handler{pool: pool, renderer: renderer, accounts: svc}
 }
 
 func (h *Handler) Register(mux *http.ServeMux, accounts *auth.Service) {
@@ -95,7 +100,7 @@ var pesanSukses = map[string]string{
 	"satuan-baru":   "Satuan ditambahkan.",
 	"satuan-ubah":   "Nama satuan diperbarui.",
 	"password-ubah": "Password Anda berhasil diganti.",
-	"karyawan-baru": "Akun karyawan berhasil dibuat.",
+	"karyawan-baru": "Akun berhasil dibuat.",
 	"karyawan-ubah": "Perubahan akun tersimpan.",
 	"akun-aktif":    "Akun diaktifkan kembali.",
 	"akun-nonaktif": "Akun dinonaktifkan dan sesinya diakhiri.",

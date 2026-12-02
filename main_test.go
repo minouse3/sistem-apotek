@@ -90,7 +90,10 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 			t.Fatal("kasir dashboard leaked restricted sections or nav links")
 		}
 		if !strings.Contains(body, "/obat") || !strings.Contains(body, "/akun") {
-			t.Fatal("kasir dashboard missing allowed master data links")
+			t.Fatal("kasir dashboard missing allowed master data or account links")
+		}
+		if !strings.Contains(body, "Penjualan") || !strings.Contains(body, "Inventaris") || strings.Contains(body, "Keuangan") {
+			t.Fatal("kasir sidebar groups did not match role visibility")
 		}
 		if strings.Count(body, `aria-current="page"`) != 2 {
 			t.Fatalf("expected active nav state in both desktop sidebar and mobile drawer, got %d", strings.Count(body, `aria-current="page"`))
@@ -146,18 +149,27 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 	})
 
 	t.Run("laporan pages render cleanly", func(t *testing.T) {
-		recED := httptest.NewRecorder()
-		renderer.Render(recED, http.StatusOK, "templates/laporan/hampir_ed.html", struct {
+		recPerhatian := httptest.NewRecorder()
+		renderer.Render(recPerhatian, http.StatusOK, "templates/laporan/stok.html", struct {
 			view.PageMeta
-			Zona        string
-			Zones       laporan.ZoneSummary
-			Batches     []laporan.ExpiringBatch
-			FilterError string
+			Filter         laporan.StockFilter
+			Zones          laporan.ZoneSummary
+			Racks          []string
+			Batches        []laporan.BatchStock
+			OwnerBatches   []laporan.OwnerBatchStock
+			TotalNilaiAset int64
+			IsOwner        bool
+			FilterError    string
 		}{
-			PageMeta: view.NewPageMeta(kasir, "Batch Hampir ED", "hampir-ed"),
+			PageMeta: view.NewPageMeta(kasir, "Laporan Stok Batch", "stok"),
+			Filter:   laporan.StockFilter{Zona: laporan.ZonePerhatian},
+			Zones:    laporan.ZoneSummary{Merah: 2, Kuning: 3, Hijau: 5, Habis: 1},
+			IsOwner:  false,
 		})
-		if recED.Code != http.StatusOK || strings.Contains(recED.Body.String(), "—") {
-			t.Fatalf("hampir_ed render failed or contains em dash (status %d)", recED.Code)
+		bodyPerhatian := recPerhatian.Body.String()
+		if recPerhatian.Code != http.StatusOK || !strings.Contains(bodyPerhatian, "Perhatian") ||
+			!strings.Contains(bodyPerhatian, `href="/laporan/stok?zona=PERHATIAN"`) || strings.Contains(bodyPerhatian, "—") {
+			t.Fatalf("stok zone pills render failed or contains em dash (status %d)", recPerhatian.Code)
 		}
 
 		recAudit := httptest.NewRecorder()
@@ -198,7 +210,7 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 	t.Run("obat and karyawan pages render cleanly in shared shell", func(t *testing.T) {
 		now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 		stafPage := obat.Halaman{PageMeta: view.NewPageMeta(staf, "Data Obat", "obat"), User: staf}
-		ownerPage := obat.Halaman{PageMeta: view.NewPageMeta(pemilik, "Akun Karyawan", "karyawan"), User: pemilik}
+		ownerPage := obat.Halaman{PageMeta: view.NewPageMeta(pemilik, "Manajemen Akun", "karyawan"), User: pemilik}
 
 		recDaftar := httptest.NewRecorder()
 		renderer.Render(recDaftar, http.StatusOK, "templates/obat/daftar.html", struct {
@@ -219,7 +231,7 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 			Halaman: stafPage,
 			Status:  "aktif",
 		})
-		if recDaftar.Code != http.StatusOK || strings.Contains(recDaftar.Body.String(), "—") {
+		if recDaftar.Code != http.StatusOK || !strings.Contains(recDaftar.Body.String(), `href="/satuan"`) || strings.Contains(recDaftar.Body.String(), "—") {
 			t.Fatalf("obat/daftar render failed (status %d)", recDaftar.Code)
 		}
 
@@ -262,7 +274,6 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 			"templates/obat/form.html",
 			"templates/obat/kemasan.html",
 			"templates/obat/satuan.html",
-			"templates/obat/satuan_ubah.html",
 			"templates/karyawan/daftar.html",
 			"templates/karyawan/form.html",
 			"templates/karyawan/akun.html",
@@ -284,6 +295,9 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 				"ID":               1,
 				"Nama":             "tablet",
 				"Error":            "",
+				"EditID":           0,
+				"EditName":         "",
+				"EditError":        "",
 				"Errors":           map[string]string{},
 				"Ditolak":          "",
 				"Dasar":            false,
@@ -760,6 +774,24 @@ func TestTemplatesRenderAndEnforceRoleVisibility(t *testing.T) {
 		})
 		if recShift.Code != http.StatusOK || !strings.Contains(recShift.Body.String(), "bertugas_kasir") || strings.Contains(recShift.Body.String(), "+Rp0") || strings.Contains(recShift.Body.String(), "—") {
 			t.Fatalf("pos/shift render failed (status %d)", recShift.Code)
+		}
+	})
+
+	t.Run("security headers prevent framing and MIME sniffing", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})).ServeHTTP(rec, req)
+
+		if rec.Header().Get("X-Frame-Options") != "DENY" {
+			t.Fatalf("X-Frame-Options = %q, want DENY", rec.Header().Get("X-Frame-Options"))
+		}
+		if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("X-Content-Type-Options = %q, want nosniff", rec.Header().Get("X-Content-Type-Options"))
+		}
+		if !strings.Contains(rec.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+			t.Fatalf("missing frame-ancestors CSP: %q", rec.Header().Get("Content-Security-Policy"))
 		}
 	})
 }

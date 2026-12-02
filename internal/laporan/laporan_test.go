@@ -81,10 +81,42 @@ func TestParseStockFilter(t *testing.T) {
 		t.Fatalf("unexpected valid filter: %+v, err=%q", filter, errMsg)
 	}
 
+	reqPerhatian := httptest.NewRequest("GET", "/laporan/stok?zona=PERHATIAN", nil)
+	filter, errMsg = parseStockFilter(reqPerhatian)
+	if errMsg != "" || filter.Zona != ZonePerhatian {
+		t.Fatalf("expected PERHATIAN filter to pass, got %+v err=%q", filter, errMsg)
+	}
+
 	reqInvalidZone := httptest.NewRequest("GET", "/laporan/stok?zona=UNGU", nil)
 	_, errMsg = parseStockFilter(reqInvalidZone)
 	if errMsg == "" {
 		t.Fatal("expected error for unsupported zone")
+	}
+
+	summary := ZoneSummary{Merah: 2, Kuning: 3, Hijau: 5, Habis: 1}
+	if summary.Perhatian() != 5 {
+		t.Fatalf("ZoneSummary.Perhatian() = %d, want 5", summary.Perhatian())
+	}
+}
+
+func TestExpiringBatchesRedirectsToStokFilter(t *testing.T) {
+	h := &Handler{}
+	cases := []struct {
+		target string
+		want   string
+	}{
+		{"/laporan/hampir-ed", "/laporan/stok?zona=PERHATIAN"},
+		{"/laporan/hampir-ed?zona=MERAH", "/laporan/stok?zona=MERAH"},
+		{"/laporan/hampir-ed?zona=KUNING", "/laporan/stok?zona=KUNING"},
+		{"/laporan/hampir-ed?zona=SEMUA", "/laporan/stok"},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", tc.target, nil)
+		h.ExpiringBatches(rec, req)
+		if rec.Code != 302 || rec.Header().Get("Location") != tc.want {
+			t.Fatalf("GET %s = %d Location %q, want 302 %q", tc.target, rec.Code, rec.Header().Get("Location"), tc.want)
+		}
 	}
 }
 

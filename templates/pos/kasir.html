@@ -23,7 +23,6 @@
   <section class="sw-panel" aria-labelledby="pos-catalog-title">
     <div class="sw-panel-header">
       <h2 id="pos-catalog-title" class="sw-section-title">Pilih Obat</h2>
-      <span class="sw-meta">F2 untuk cari</span>
     </div>
 
     <div class="mb-3">
@@ -33,7 +32,7 @@
           type="search"
           class="form-control"
           id="pos-search"
-          placeholder="Ketik kode atau nama obat (F2)"
+          placeholder="Ketik kode atau nama obat"
           autocomplete="off"
           data-pos-search>
         <button type="button" class="sw-pos-search-clear" data-pos-search-clear aria-label="Bersihkan pencarian" title="Bersihkan" hidden>&times;</button>
@@ -111,16 +110,20 @@
         </div>
 
         <div class="mb-3" data-pos-cash-group>
-          <label class="sw-label" for="pos-cash-paid">Jumlah bayar (Rp)</label>
-          <input
-            type="number"
-            class="form-control sw-num"
-            id="pos-cash-paid"
-            min="0"
-            step="1"
-            inputmode="numeric"
-            placeholder="0"
-            data-pos-paid>
+          <label class="sw-label" for="pos-cash-paid">Jumlah bayar</label>
+          <div class="sw-rupiah-field">
+            <span class="sw-rupiah-prefix" aria-hidden="true">Rp</span>
+            <input
+              type="text"
+              class="form-control sw-num"
+              id="pos-cash-paid"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="15"
+              placeholder="0"
+              data-pos-paid
+              data-rupiah-input>
+          </div>
           <p class="sw-field-error" id="pos-cash-error" role="alert" data-pos-paid-error hidden></p>
           <div class="d-flex justify-content-between align-items-center mt-2">
             <span class="sw-meta">Kembalian</span>
@@ -130,7 +133,7 @@
 
         <button type="submit" class="sw-btn sw-btn-primary w-100" data-pos-submit>
           <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-check-circle"></use></svg>
-          <span>Proses Pembayaran (F8)</span>
+          <span>Proses Pembayaran</span>
         </button>
       </form>
     </div>

@@ -295,7 +295,8 @@ select.form-select::picker-icon {
   padding: 9px 10px;
 }
 
-.sw-nav-link:hover {
+.sw-nav-link:hover,
+.sw-nav-link:active {
   background-color: var(--apotek-subtle);
   color: var(--apotek-text);
 }
@@ -321,6 +322,34 @@ select.form-select::picker-icon {
   padding-inline: 4px;
 }
 
+.sw-user-link {
+  min-height: 46px;
+  padding: 6px 8px;
+  border-radius: var(--sw-radius-control);
+  color: var(--apotek-text);
+  text-decoration: none;
+}
+
+.sw-user-link:hover,
+.sw-user-link:active {
+  background-color: var(--apotek-subtle);
+  color: var(--apotek-text);
+}
+
+.sw-user-link.is-active {
+  background-color: var(--apotek-sage-bg);
+  color: var(--apotek-sage-text);
+}
+
+.sw-user-chevron {
+  margin-left: auto;
+  color: var(--apotek-muted);
+}
+
+.sw-user-link.is-active .sw-user-chevron {
+  color: var(--apotek-sage-text);
+}
+
 .sw-user-avatar {
   display: grid;
   width: 34px;
@@ -336,6 +365,7 @@ select.form-select::picker-icon {
 
 .sw-user-info {
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .sw-user-info strong,
@@ -511,7 +541,8 @@ select.form-select::picker-icon {
   text-decoration: none;
 }
 
-.sw-stat-link:hover {
+.sw-stat-link:hover,
+.sw-stat-link:active {
   border-color: var(--apotek-control);
   background-color: var(--apotek-row-hover);
   color: var(--apotek-text);
@@ -723,18 +754,18 @@ select.form-select::picker-icon {
 }
 
 .sw-filter-grow {
-  flex: 1 1 220px;
+  flex: 1 1 180px;
   min-width: 0;
 }
 
 .sw-filter-select {
-  flex: 0 1 168px;
-  min-width: 148px;
+  flex: 0 1 152px;
+  min-width: 136px;
 }
 
 .sw-filter-date {
-  flex: 0 1 160px;
-  min-width: 148px;
+  flex: 0 1 150px;
+  min-width: 136px;
 }
 
 .sw-filter-actions {
@@ -1195,6 +1226,84 @@ select.form-select::picker-icon {
   min-height: 36px;
 }
 
+.sw-opname-col-fisik {
+  width: 145px;
+}
+
+.sw-password-field {
+  position: relative;
+}
+
+.sw-password-field .form-control {
+  padding-inline-end: 44px;
+}
+
+.sw-password-field .form-control.is-invalid {
+  background-image: none;
+}
+
+.sw-password-toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--sw-radius-control) var(--sw-radius-control) 0;
+  background: transparent;
+  color: var(--apotek-forest);
+  cursor: pointer;
+}
+
+.sw-password-toggle:hover,
+.sw-password-toggle:active {
+  color: var(--apotek-deep-forest);
+}
+
+.sw-password-toggle:focus-visible {
+  outline-offset: -4px;
+}
+
+.sw-rupiah-field {
+  position: relative;
+}
+
+.sw-rupiah-prefix {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--apotek-muted);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sw-rupiah-field .form-control {
+  padding-inline-start: 38px;
+}
+
+.sw-inline-edit summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.sw-offcanvas .btn-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 12px;
+  margin: -6px -6px -6px auto;
+}
+
 @media (max-width: 1099.98px) {
   .sw-pos-grid {
     grid-template-columns: 1fr;
@@ -1220,7 +1329,12 @@ select.form-select::picker-icon {
 @media (max-width: 575.98px) {
   .sw-main,
   .login-page {
-    padding-block: 25px;
+    padding-top: 24px;
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+
+  .sw-offcanvas-body {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
 
   .sw-panel,
@@ -1229,6 +1343,7 @@ select.form-select::picker-icon {
   }
 
   .sw-btn,
+  .sw-btn-sm,
   .sw-filter-pill,
   .form-control,
   .form-select,
@@ -1236,14 +1351,31 @@ select.form-select::picker-icon {
     min-height: 44px;
   }
 
-  .sw-icon-btn {
+  .sw-icon-btn,
+  .sw-icon-btn-sm {
     width: 44px;
     height: 44px;
   }
 
-  .sw-icon-btn-sm {
+  .sw-password-toggle {
+    width: 44px;
+  }
+
+  .sw-pos-search-wrap .form-control {
+    padding-right: 46px;
+  }
+
+  .sw-pos-search-clear {
     width: 40px;
     height: 40px;
+  }
+
+  .sw-inline-edit summary {
+    min-height: 44px;
+  }
+
+  .sw-form-actions {
+    gap: 10px;
   }
 }
 

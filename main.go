@@ -35,7 +35,6 @@ var appTemplates = []string{
 	"templates/home.html",
 	"templates/forbidden.html",
 	"templates/laporan/stok.html",
-	"templates/laporan/hampir_ed.html",
 	"templates/laporan/batch_audit.html",
 	"templates/laporan/laba_kotor.html",
 	"templates/obat/daftar.html",
@@ -43,7 +42,6 @@ var appTemplates = []string{
 	"templates/obat/form.html",
 	"templates/obat/kemasan.html",
 	"templates/obat/satuan.html",
-	"templates/obat/satuan_ubah.html",
 	"templates/karyawan/daftar.html",
 	"templates/karyawan/form.html",
 	"templates/karyawan/akun.html",
@@ -106,7 +104,7 @@ func run() error {
 	accounts := auth.New(pool, loginTmpl.Lookup("login.html"), os.Getenv("APP_ENV") == "production", os.Getenv("SESSION_SECRET"))
 	shifts := auth.NewShiftService(pool)
 	laporanHandler := laporan.NewHandler(pool, renderer)
-	obatHandler := obat.NewHandler(pool, renderer)
+	obatHandler := obat.NewHandler(pool, renderer, accounts)
 	penerimaanHandler := penerimaan.NewHandler(pool, renderer)
 	posHandler := pos.NewHandler(pool, renderer)
 	shiftHandler := pos.NewShiftHandler(shifts, renderer)
@@ -146,8 +144,30 @@ func run() error {
 		http.Error(w, "Akses ditolak", http.StatusForbidden)
 	}))
 
+	server := &http.Server{
+		Addr:              ":" + port,
+		Handler:           securityHeaders(origin.Handler(mux)),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
 	log.Printf("server berjalan di :%s", port)
-	return http.ListenAndServe(":"+port, origin.Handler(mux))
+	return server.ListenAndServe()
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		h.Set("Content-Security-Policy", csp)
+		next.ServeHTTP(w, r)
+	})
 }
 
 func staticAssetHandler(files fs.FS) http.Handler {

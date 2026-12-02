@@ -74,7 +74,7 @@ The stack prioritizes standard Go tooling and plain browser technologies so five
 | Sessions | PostgreSQL `sessions` + `HttpOnly` cookie | Per-request `status_aktif` enforcement and logout invalidation |
 | CSS framework | Bootstrap 5.3 + `custom.css` | Layout grid, tables, forms, modals, and project styles per [DESIGN.MD](DESIGN.MD) |
 | Icons | Phosphor Bold (`15px–17px`) | Navigation, control, and action icons per [DESIGN.MD](DESIGN.MD) |
-| Client scripting | Plain Vanilla JS (`fetch()`, `localStorage`) | POS keyboard shortcuts (`F2`, `F8`, `Esc`), cart math, dynamic rows |
+| Client scripting | Plain Vanilla JS (`fetch()`) | Cart calculation, live Rupiah input formatting, password visibility toggles, dynamic rows |
 | Database | PostgreSQL 17 | ACID transactions, `NUMERIC(14,4)`, row-level locks per [DATABASE.MD](DATABASE.MD) |
 | Database driver | `github.com/jackc/pgx/v5` (`pgxpool`) | Connection pooling and explicit transaction control |
 | Exports and printing | Go `encoding/csv` + HTML `@media print` | CSV downloads, thermal receipts, and browser PDF printing |

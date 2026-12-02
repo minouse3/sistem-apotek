@@ -6,10 +6,11 @@ import (
 )
 
 const (
-	ZoneMerah  = "MERAH"
-	ZoneKuning = "KUNING"
-	ZoneHijau  = "HIJAU"
-	ZoneHabis  = "HABIS"
+	ZonePerhatian = "PERHATIAN"
+	ZoneMerah     = "MERAH"
+	ZoneKuning    = "KUNING"
+	ZoneHijau     = "HIJAU"
+	ZoneHabis     = "HABIS"
 )
 
 type ExpiryClassification struct {

@@ -1,17 +1,16 @@
 -- Demo sample dataset for Sistem Apotek Sumber Waras.
--- All demo accounts use the public demo password documented in README.MD: SumberWaras-Demo-2026!
+-- All 3 demo accounts (1 per role) use the public demo password documented in README.MD: password
 -- Safe to run on an initialized database; skips sample transactions if already seeded.
 
 BEGIN;
 
--- 1. Demo employee accounts (staf and two kasir alongside pemilik from 001_init_schema.sql)
+-- 1. Demo employee accounts (staf and kasir alongside pemilik from 001_init_schema.sql = 3 total)
 INSERT INTO pengguna (id_role, nama_pengguna, username, password_hash)
-SELECT r.id_role, v.nama, v.username, '$2a$10$KL1PbMRsYCcKB/GKIvZKiOoQyzqQb5s9KfCO87SMKoC34C4.13fqa'
+SELECT r.id_role, v.nama, v.username, '$2a$10$K2ZIyw2hwTP4wCFHrsA2.eX9RGoCl2sUC3xKtJOlFAkdiRiaMBo0K'
 FROM (
     VALUES
-        ('staf',  'Budi Santoso (Staf Demo)',   'staf'),
-        ('kasir', 'Siti Rahma (Kasir Demo 1)',  'kasir1'),
-        ('kasir', 'Rina Putri (Kasir Demo 2)',  'kasir2')
+        ('staf',  'Budi Santoso (Staf Demo)',  'staf'),
+        ('kasir', 'Siti Rahma (Kasir Demo)',   'kasir1')
 ) AS v(role_name, nama, username)
 JOIN role r ON r.nama_role = v.role_name
 ON CONFLICT (username) DO NOTHING;
@@ -66,7 +65,6 @@ DECLARE
     v_pemilik INT;
     v_staf    INT;
     v_kasir1  INT;
-    v_kasir2  INT;
 
     v_pbf_kf  INT;
     v_pbf_aam INT;
@@ -121,7 +119,6 @@ BEGIN
     SELECT id_pengguna INTO v_pemilik FROM pengguna WHERE username = 'pemilik';
     SELECT id_pengguna INTO v_staf    FROM pengguna WHERE username = 'staf';
     SELECT id_pengguna INTO v_kasir1  FROM pengguna WHERE username = 'kasir1';
-    SELECT id_pengguna INTO v_kasir2  FROM pengguna WHERE username = 'kasir2';
 
     SELECT id_pbf INTO v_pbf_kf  FROM pbf WHERE nama_pbf = 'PT Kimia Farma Trading & Distribution (Demo)';
     SELECT id_pbf INTO v_pbf_aam FROM pbf WHERE nama_pbf = 'PT Anugrah Argon Medica (Demo)';
@@ -285,7 +282,7 @@ BEGIN
         nomor_transaksi, tanggal_penjualan, id_pengguna, id_shift,
         total_penjualan, total_hpp, metode_pembayaran, jumlah_bayar, kembalian, status
     ) VALUES (
-        'TRX-DEMO-00003', NOW() - INTERVAL '45 minutes', v_kasir2, NULL,
+        'TRX-DEMO-00003', NOW() - INTERVAL '45 minutes', v_kasir1, NULL,
         5000, 3000, 'QRIS', 5000, 0, 'SELESAI'
     ) RETURNING id_penjualan INTO v_sale3;
 
@@ -295,7 +292,7 @@ BEGIN
     INSERT INTO detail_penjualan (id_item, id_batch, urutan_fefo, jumlah_dasar, harga_beli_saat_jual, hpp)
     VALUES (v_item3_ctm, v_b_ctm_a, 1, 20, 150.0000, 3000);
     INSERT INTO mutasi_stok (id_batch, jenis_mutasi, jumlah_dasar, jenis_referensi, id_referensi, id_pengguna, waktu_mutasi)
-    VALUES (v_b_ctm_a, 'PENJUALAN', -20, 'penjualan', v_sale3, v_kasir2, NOW() - INTERVAL '45 minutes');
+    VALUES (v_b_ctm_a, 'PENJUALAN', -20, 'penjualan', v_sale3, v_kasir1, NOW() - INTERVAL '45 minutes');
 
     -- Pending sales return (ready for owner approval/rejection demo)
     INSERT INTO retur_penjualan (nomor_retur, id_penjualan, id_pengguna, tanggal_retur, total_pengembalian, status)

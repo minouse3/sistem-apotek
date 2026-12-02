@@ -12,10 +12,10 @@ Web application for pharmacy inventory control, PBF supplier receiving, automati
 ## Current repository state
 
 - Sign in at `/login` and sign out via `POST /logout`.
-- Dashboard and reporting pages are available at `/` (Beranda), `/laporan/stok` (batch stock and owner-only valuation/CSV), `/laporan/hampir-ed` (3-zone expiry tracking), `/laporan/batch/{id}` (batch mutation audit), and `/laporan/laba-kotor` (gross profit and CSV export, `pemilik` only).
+- Dashboard and reporting pages are available at `/` (Beranda), `/laporan/stok` (batch stock, quick 3-zone expiry pills, and owner-only valuation/CSV; `/laporan/hampir-ed` redirects to the corresponding zone filter), `/laporan/batch/{id}` (batch mutation audit), and `/laporan/laba-kotor` (gross profit and CSV export, `pemilik` only).
 - `migrations/001_init_schema.sql` defines all 19 PostgreSQL tables and seeds the three roles and demo owner. `migrations/002_seed_satuan.sql` seeds the default units, and `migrations/003_seed_sample_data.sql` seeds realistic demo data (staff/cashier accounts, PBFs, medicines, 3-zone batches, POS sales, shift, pending return, and pending opname).
-- Master data pages are available at `/obat` (medicines, packaging units, conversions, and selling prices), `/satuan` (add and rename units, `staf` and `pemilik`), `/pbf` (PBF distributors, `staf` and `pemilik`), `/karyawan` (employee accounts, `pemilik` only), and `/akun` (own profile and password change, all roles).
-- PBF batch receiving is available at `/penerimaan` (`staf` and `pemilik`, with persisted prices/totals and invoice cancellation restricted to `pemilik`).
+- Master data pages are available at `/obat` (medicines, packaging units, conversions, and selling prices), `/satuan` (add and inline-rename units, `staf` and `pemilik`, accessed from Data Obat), `/pbf` (PBF distributors, `staf` and `pemilik`), `/karyawan` (employee accounts, `pemilik` only), and `/akun` (own profile and password change via the sidebar profile footer, all roles).
+- PBF batch receiving is available at `/penerimaan` (invoice list) and `/penerimaan/baru` (new invoice form) (`staf` and `pemilik`, with persisted prices/totals and invoice cancellation restricted to `pemilik`).
 - POS checkout with automatic FEFO, receipt history, printable receipts, and void workflows are available at `/pos`, `/pos/riwayat`, and `/pos/struk/{id}` (`kasir` and `pemilik`, with HPP/gross profit omitted for `kasir`).
 - Cashier shift management is available at `/shift` (`kasir` and `pemilik`, with owner cashier-duty confirmation).
 - Sales returns and owner refund approval are available at `/retur`, `/retur/baru`, and `/retur/{id}` (`kasir` and `pemilik`, with approve/reject restricted to `pemilik`).
@@ -68,12 +68,11 @@ Use `docker-compose.dokploy.yml` as the **Compose Path** in Dokploy:
 
 ### Local demo accounts
 
-All demo accounts share the same public demo password (`SumberWaras-Demo-2026!`) and are intended only for local or demo deployments:
+All 3 demo accounts (one per role) share the same public demo password (`password`) and are intended only for local or demo deployments:
 
 - `pemilik` (Pemilik Demo)
 - `staf` (Budi Santoso, Staf Demo)
-- `kasir1` (Siti Rahma, Kasir Demo 1)
-- `kasir2` (Rina Putri, Kasir Demo 2)
+- `kasir1` (Siti Rahma, Kasir Demo)
 
 Use `APP_ENV=development` for local HTTP; production mode requires HTTPS for the session cookie.
 

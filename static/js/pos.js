@@ -29,6 +29,12 @@
   let previewAbort = null;
 
   const formatRupiah = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+  const parseRupiahValue = (raw) => {
+    const digits = String(raw || "").replace(/\D/g, "");
+    if (!digits) return 0;
+    const parsed = parseInt(digits, 10);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
 
   const createIcon = (symbolId, size = 15) => {
     const ns = "http://www.w3.org/2000/svg";
@@ -71,7 +77,7 @@
       setPaidError("");
       return;
     }
-    const paid = Number(paidInput?.value || 0);
+    const paid = parseRupiahValue(paidInput?.value);
     const diff = paid - currentTotal;
     if (changeEl instanceof HTMLElement) {
       changeEl.textContent = diff >= 0 ? formatRupiah(diff) : formatRupiah(0);
@@ -450,7 +456,7 @@
       const method = methodSelect instanceof HTMLSelectElement ? methodSelect.value : "TUNAI";
       let paid = currentTotal;
       if (method === "TUNAI") {
-        paid = parseInt(paidInput?.value || "0", 10);
+        paid = parseRupiahValue(paidInput?.value);
         if (!Number.isFinite(paid) || paid < currentTotal) {
           setPaidError("Jumlah bayar tunai kurang dari total belanja.");
           paidInput?.focus();
@@ -487,21 +493,4 @@
       }
     });
   }
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "F2" && searchInput instanceof HTMLInputElement) {
-      event.preventDefault();
-      searchInput.focus();
-      searchInput.select();
-    } else if (event.key === "F8" && form instanceof HTMLFormElement && cart.size > 0) {
-      event.preventDefault();
-      form.requestSubmit();
-    } else if (event.key === "Escape" && document.activeElement === searchInput && searchInput instanceof HTMLInputElement) {
-      if (searchInput.value !== "") {
-        searchInput.value = "";
-        if (clearSearchBtn instanceof HTMLButtonElement) clearSearchBtn.hidden = true;
-        fetchProducts("");
-      }
-    }
-  });
 })();

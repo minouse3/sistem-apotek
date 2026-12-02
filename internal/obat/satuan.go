@@ -2,7 +2,10 @@ package obat
 
 import (
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -17,12 +20,15 @@ type satuanTerpakai struct {
 
 type daftarSatuanData struct {
 	Halaman
-	Daftar []satuanTerpakai
-	Nama   string
-	Error  string
+	Daftar    []satuanTerpakai
+	Nama      string
+	Error     string
+	EditID    int
+	EditName  string
+	EditError string
 }
 
-func (h *Handler) tampilSatuan(w http.ResponseWriter, r *http.Request, status int, nama, pesanError string) {
+func (h *Handler) tampilSatuan(w http.ResponseWriter, r *http.Request, status int, nama, pesanError string, editID int, editName, editError string) {
 	rows, err := h.pool.Query(r.Context(), `
 		SELECT s.id_satuan, s.nama_satuan, count(DISTINCT k.id_obat)
 		FROM satuan s LEFT JOIN obat_satuan k USING (id_satuan)
@@ -38,14 +44,28 @@ func (h *Handler) tampilSatuan(w http.ResponseWriter, r *http.Request, status in
 		return
 	}
 	halaman := h.halaman(r, "Satuan", "satuan")
-	if pesanError != "" {
+	if pesanError != "" || editError != "" {
 		halaman.Pesan = ""
 	}
-	h.render(w, status, "obat/satuan", daftarSatuanData{Halaman: halaman, Daftar: daftar, Nama: nama, Error: pesanError})
+	h.render(w, status, "obat/satuan", daftarSatuanData{
+		Halaman:   halaman,
+		Daftar:    daftar,
+		Nama:      nama,
+		Error:     pesanError,
+		EditID:    editID,
+		EditName:  editName,
+		EditError: editError,
+	})
 }
 
 func (h *Handler) daftarSatuan(w http.ResponseWriter, r *http.Request) {
-	h.tampilSatuan(w, r, http.StatusOK, "", "")
+	var editID int
+	if raw := strings.TrimSpace(r.URL.Query().Get("edit")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 && parsed <= math.MaxInt32 {
+			editID = parsed
+		}
+	}
+	h.tampilSatuan(w, r, http.StatusOK, "", "", editID, "", "")
 }
 
 func (h *Handler) simpanSatuan(w http.ResponseWriter, r *http.Request) {
@@ -54,13 +74,13 @@ func (h *Handler) simpanSatuan(w http.ResponseWriter, r *http.Request) {
 	}
 	nama, pesan := bacaNamaSatuan(r)
 	if pesan != "" {
-		h.tampilSatuan(w, r, http.StatusUnprocessableEntity, nama, pesan)
+		h.tampilSatuan(w, r, http.StatusUnprocessableEntity, nama, pesan, 0, "", "")
 		return
 	}
 
 	_, err := h.pool.Exec(r.Context(), `INSERT INTO satuan (nama_satuan) VALUES ($1)`, nama)
 	if pelanggaranUnik(err, "satuan_nama_satuan_key") {
-		h.tampilSatuan(w, r, http.StatusConflict, nama, "Satuan ini sudah ada.")
+		h.tampilSatuan(w, r, http.StatusConflict, nama, "Satuan ini sudah ada.", 0, "", "")
 		return
 	}
 	if err != nil {
@@ -68,13 +88,6 @@ func (h *Handler) simpanSatuan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/satuan?pesan=satuan-baru", http.StatusSeeOther)
-}
-
-type ubahSatuanData struct {
-	Halaman
-	ID    int
-	Nama  string
-	Error string
 }
 
 func bacaNamaSatuan(r *http.Request) (string, string) {
@@ -106,9 +119,7 @@ func (h *Handler) formUbahSatuan(w http.ResponseWriter, r *http.Request) {
 		gagal(w, "ubah satuan", err)
 		return
 	}
-	h.render(w, http.StatusOK, "obat/satuan_ubah", ubahSatuanData{
-		Halaman: h.halaman(r, "Ubah satuan", "satuan"), ID: id, Nama: nama,
-	})
+	http.Redirect(w, r, fmt.Sprintf("/satuan?edit=%d", id), http.StatusSeeOther)
 }
 
 func (h *Handler) simpanUbahSatuan(w http.ResponseWriter, r *http.Request) {
@@ -121,20 +132,15 @@ func (h *Handler) simpanUbahSatuan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nama, pesan := bacaNamaSatuan(r)
-	tampil := func(status int, pesan string) {
-		h.render(w, status, "obat/satuan_ubah", ubahSatuanData{
-			Halaman: h.halaman(r, "Ubah satuan", "satuan"), ID: id, Nama: nama, Error: pesan,
-		})
-	}
 	if pesan != "" {
-		tampil(http.StatusUnprocessableEntity, pesan)
+		h.tampilSatuan(w, r, http.StatusUnprocessableEntity, "", "", id, nama, pesan)
 		return
 	}
 
 	tag, err := h.pool.Exec(r.Context(), `UPDATE satuan SET nama_satuan = $2 WHERE id_satuan = $1`, id, nama)
 	switch {
 	case pelanggaranUnik(err, "satuan_nama_satuan_key"):
-		tampil(http.StatusConflict, "Nama satuan ini sudah dipakai.")
+		h.tampilSatuan(w, r, http.StatusConflict, "", "", id, nama, "Nama satuan ini sudah dipakai.")
 	case err != nil:
 		gagal(w, "ubah satuan", err)
 	case tag.RowsAffected() == 0:

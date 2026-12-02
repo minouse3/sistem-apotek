@@ -19,7 +19,7 @@ import (
 const (
 	sessionCookie = "apotek_session"
 	sessionTTL    = 8 * time.Hour
-	dummyHash     = "$2a$10$KL1PbMRsYCcKB/GKIvZKiOoQyzqQb5s9KfCO87SMKoC34C4.13fqa"
+	dummyHash     = "$2a$10$K2ZIyw2hwTP4wCFHrsA2.eX9RGoCl2sUC3xKtJOlFAkdiRiaMBo0K"
 )
 
 type Role string
@@ -53,6 +53,14 @@ func (s *Service) tokenHash(token string) string {
 	}
 	digest := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(digest[:])
+}
+
+func (s *Service) CurrentTokenHash(r *http.Request) string {
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil || cookie.Value == "" {
+		return ""
+	}
+	return s.tokenHash(cookie.Value)
 }
 
 func (s *Service) signIn(ctx context.Context, username, password string) (string, time.Time, error) {
@@ -97,6 +105,7 @@ func (s *Service) signIn(ctx context.Context, username, password string) (string
 	if err != nil {
 		return "", time.Time{}, err
 	}
+	_, _ = s.pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at <= now()`)
 	return token, expiresAt, nil
 }
 

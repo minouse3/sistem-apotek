@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="sw-page-header">
   <div class="d-flex align-items-center gap-3">
-    <a class="sw-icon-btn" href="/karyawan" aria-label="Kembali ke Akun Karyawan" title="Kembali">
+    <a class="sw-icon-btn" href="/karyawan" aria-label="Kembali ke Manajemen Akun" title="Kembali">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-left"></use></svg>
     </a>
     <h1 class="sw-page-title">{{.Title}}</h1>
@@ -49,20 +49,34 @@
       {{with index .Errors "id_role"}}<p class="sw-field-error" id="id_role-error">{{.}}</p>{{end}}
     </div>
 
-    <div class="col-sm-6">
+    <div class="col-12 col-sm-6">
       <label class="sw-label" for="password">{{if .Baru}}Password{{else}}Password baru <span class="sw-label-note">opsional</span>{{end}}</label>
-      <input class="form-control{{if index .Errors "password"}} is-invalid{{end}}" id="password" name="password" type="password"
-        autocomplete="new-password"
-        {{if index .Errors "password"}}aria-invalid="true"{{end}}
-        aria-describedby="password-help{{if index .Errors "password"}} password-error{{end}}">
+      <div class="sw-password-field">
+        <input class="form-control{{if index .Errors "password"}} is-invalid{{end}}" id="password" name="password" type="password"
+          autocomplete="new-password"
+          {{if index .Errors "password"}}aria-invalid="true"{{end}}
+          aria-describedby="password-help{{if index .Errors "password"}} password-error{{end}}">
+        <button class="sw-password-toggle" type="button" data-password-toggle="password"
+          aria-controls="password" aria-label="Tampilkan sandi" aria-pressed="false" title="Tampilkan sandi">
+          <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" data-show-icon><path d="M251,123.13c-.37-.81-9.13-20.26-28.48-39.61C196.63,57.67,164,44,128,44S59.37,57.67,33.51,83.52C14.16,102.87,5.4,122.32,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212s68.63-13.66,94.48-39.51c19.36-19.35,28.12-38.79,28.49-39.61A12.08,12.08,0,0,0,251,123.13Zm-46.06,33C183.47,177.27,157.59,188,128,188s-55.47-10.73-76.91-31.88A130.36,130.36,0,0,1,29.52,128,130.45,130.45,0,0,1,51.09,99.89C72.54,78.73,98.41,68,128,68s55.46,10.73,76.91,31.89A130.36,130.36,0,0,1,226.48,128,130.45,130.45,0,0,1,204.91,156.12ZM128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Z"/></svg>
+          <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" data-hide-icon hidden><path d="M56.88,31.93A12,12,0,1,0,39.12,48.07l16,17.65C20.67,88.66,5.72,121.58,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212a131.34,131.34,0,0,0,51-10l20.09,22.1a12,12,0,0,0,17.76-16.14ZM128,188c-29.59,0-55.47-10.73-76.91-31.88A130.69,130.69,0,0,1,29.52,128c5.27-9.31,18.79-29.9,42-44.29l90.09,99.11A109.33,109.33,0,0,1,128,188Zm123-55.12c-.36.81-9,20-28,39.16a12,12,0,1,1-17-16.9A130.48,130.48,0,0,0,226.48,128a130.36,130.36,0,0,0-21.57-28.12C183.46,78.73,157.59,68,128,68c-3.35,0-6.7.14-10,.42a12,12,0,1,1-2-23.91c3.93-.34,8-.51,12-.51,36,0,68.63,13.67,94.49,39.52,19.35,19.35,28.11,38.8,28.48,39.61A12.08,12.08,0,0,1,251,132.88Z"/></svg>
+        </button>
+      </div>
       <p class="sw-field-help" id="password-help">8-72 karakter.</p>
       {{with index .Errors "password"}}<p class="sw-field-error" id="password-error">{{.}}</p>{{end}}
     </div>
-    <div class="col-sm-6">
+    <div class="col-12 col-sm-6">
       <label class="sw-label" for="konfirmasi_password">Ulangi password</label>
-      <input class="form-control{{if index .Errors "konfirmasi_password"}} is-invalid{{end}}" id="konfirmasi_password"
-        name="konfirmasi_password" type="password" autocomplete="new-password"
-        {{if index .Errors "konfirmasi_password"}}aria-invalid="true" aria-describedby="konfirmasi_password-error"{{end}}>
+      <div class="sw-password-field">
+        <input class="form-control{{if index .Errors "konfirmasi_password"}} is-invalid{{end}}" id="konfirmasi_password"
+          name="konfirmasi_password" type="password" autocomplete="new-password"
+          {{if index .Errors "konfirmasi_password"}}aria-invalid="true" aria-describedby="konfirmasi_password-error"{{end}}>
+        <button class="sw-password-toggle" type="button" data-password-toggle="konfirmasi_password"
+          aria-controls="konfirmasi_password" aria-label="Tampilkan sandi" aria-pressed="false" title="Tampilkan sandi">
+          <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" data-show-icon><path d="M251,123.13c-.37-.81-9.13-20.26-28.48-39.61C196.63,57.67,164,44,128,44S59.37,57.67,33.51,83.52C14.16,102.87,5.4,122.32,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212s68.63-13.66,94.48-39.51c19.36-19.35,28.12-38.79,28.49-39.61A12.08,12.08,0,0,0,251,123.13Zm-46.06,33C183.47,177.27,157.59,188,128,188s-55.47-10.73-76.91-31.88A130.36,130.36,0,0,1,29.52,128,130.45,130.45,0,0,1,51.09,99.89C72.54,78.73,98.41,68,128,68s55.46,10.73,76.91,31.89A130.36,130.36,0,0,1,226.48,128,130.45,130.45,0,0,1,204.91,156.12ZM128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Z"/></svg>
+          <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" data-hide-icon hidden><path d="M56.88,31.93A12,12,0,1,0,39.12,48.07l16,17.65C20.67,88.66,5.72,121.58,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212a131.34,131.34,0,0,0,51-10l20.09,22.1a12,12,0,0,0,17.76-16.14ZM128,188c-29.59,0-55.47-10.73-76.91-31.88A130.69,130.69,0,0,1,29.52,128c5.27-9.31,18.79-29.9,42-44.29l90.09,99.11A109.33,109.33,0,0,1,128,188Zm123-55.12c-.36.81-9,20-28,39.16a12,12,0,1,1-17-16.9A130.48,130.48,0,0,0,226.48,128a130.36,130.36,0,0,0-21.57-28.12C183.46,78.73,157.59,68,128,68c-3.35,0-6.7.14-10,.42a12,12,0,1,1-2-23.91c3.93-.34,8-.51,12-.51,36,0,68.63,13.67,94.49,39.52,19.35,19.35,28.11,38.8,28.48,39.61A12.08,12.08,0,0,1,251,132.88Z"/></svg>
+        </button>
+      </div>
       {{with index .Errors "konfirmasi_password"}}<p class="sw-field-error" id="konfirmasi_password-error">{{.}}</p>{{end}}
     </div>
   </div>

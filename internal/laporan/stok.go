@@ -22,6 +22,10 @@ type ZoneSummary struct {
 	Habis  int64
 }
 
+func (z ZoneSummary) Perhatian() int64 {
+	return z.Merah + z.Kuning
+}
+
 type BatchStock struct {
 	IDBatch            int
 	KodeObat           string
@@ -90,6 +94,7 @@ const batchFilterWhereSQL = `
 		AND ($2 = '' OR o.lokasi_rak = $2)
 		AND (
 			$3 = '' OR
+			($3 = 'PERHATIAN' AND b.stok_tersisa > 0 AND b.tanggal_kedaluwarsa <= CURRENT_DATE + 60) OR
 			($3 = 'MERAH' AND b.stok_tersisa > 0 AND b.tanggal_kedaluwarsa <= CURRENT_DATE + 30) OR
 			($3 = 'KUNING' AND b.stok_tersisa > 0 AND b.tanggal_kedaluwarsa > CURRENT_DATE + 30 AND b.tanggal_kedaluwarsa <= CURRENT_DATE + 60) OR
 			($3 = 'HIJAU' AND b.stok_tersisa > 0 AND b.tanggal_kedaluwarsa > CURRENT_DATE + 60) OR

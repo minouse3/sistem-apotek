@@ -31,19 +31,23 @@
   <form method="post" action="/shift/{{.ActiveShift.IDShift}}/tutup" novalidate>
     <div class="row g-2 align-items-end">
       <div class="col-12 col-md-5 col-lg-4">
-        <label class="sw-label" for="shift-kas-akhir">Kas fisik akhir di laci (Rp)</label>
-        <input
-          class="form-control sw-num{{if .CloseError}} is-invalid{{end}}"
-          id="shift-kas-akhir"
-          name="kas_fisik_akhir"
-          type="number"
-          min="0"
-          step="1"
-          inputmode="numeric"
-          required
-          value="{{.KasInput}}"
-          placeholder="0"
-          {{if .CloseError}}aria-invalid="true" aria-describedby="shift-close-error"{{end}}>
+        <label class="sw-label" for="shift-kas-akhir">Kas fisik akhir di laci</label>
+        <div class="sw-rupiah-field">
+          <span class="sw-rupiah-prefix" aria-hidden="true">Rp</span>
+          <input
+            class="form-control sw-num{{if .CloseError}} is-invalid{{end}}"
+            id="shift-kas-akhir"
+            name="kas_fisik_akhir"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="15"
+            required
+            value="{{.KasInput}}"
+            placeholder="0"
+            data-rupiah-input
+            {{if .CloseError}}aria-invalid="true" aria-describedby="shift-close-error"{{end}}>
+        </div>
       </div>
       <div class="col-12 col-md-auto">
         <button type="submit" class="sw-btn sw-btn-danger-outline">Tutup Shift Kasir</button>
@@ -60,18 +64,22 @@
   <form method="post" action="/shift/buka" novalidate>
     <div class="row g-3 align-items-end">
       <div class="col-12 col-md-5 col-lg-4">
-        <label class="sw-label" for="shift-saldo-awal">Saldo kas awal di laci (Rp)</label>
-        <input
-          class="form-control sw-num{{if .OpenError}} is-invalid{{end}}"
-          id="shift-saldo-awal"
-          name="saldo_awal"
-          type="number"
-          min="0"
-          step="1"
-          inputmode="numeric"
-          required
-          value="{{if .SaldoInput}}{{.SaldoInput}}{{else}}0{{end}}"
-          {{if .OpenError}}aria-invalid="true" aria-describedby="shift-open-error"{{end}}>
+        <label class="sw-label" for="shift-saldo-awal">Saldo kas awal di laci</label>
+        <div class="sw-rupiah-field">
+          <span class="sw-rupiah-prefix" aria-hidden="true">Rp</span>
+          <input
+            class="form-control sw-num{{if .OpenError}} is-invalid{{end}}"
+            id="shift-saldo-awal"
+            name="saldo_awal"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="15"
+            required
+            value="{{if .SaldoInput}}{{.SaldoInput}}{{else}}0{{end}}"
+            data-rupiah-input
+            {{if .OpenError}}aria-invalid="true" aria-describedby="shift-open-error"{{end}}>
+        </div>
         {{if .OpenError}}<p class="sw-field-error" id="shift-open-error" role="alert">{{.OpenError}}</p>{{end}}
       </div>
     </div>

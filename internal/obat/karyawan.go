@@ -49,7 +49,7 @@ func (h *Handler) daftarKaryawan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.render(w, http.StatusOK, "karyawan/daftar", daftarKaryawanData{
-		Halaman: h.halaman(r, "Akun karyawan", "karyawan"),
+		Halaman: h.halaman(r, "Manajemen Akun", "karyawan"),
 		Daftar:  daftar,
 	})
 }
@@ -87,9 +87,9 @@ func (h *Handler) tampilFormKaryawan(w http.ResponseWriter, r *http.Request, sta
 		gagal(w, "daftar role", err)
 		return
 	}
-	title := "Ubah Akun Karyawan"
+	title := "Ubah Akun"
 	if data.Baru {
-		title = "Tambah Akun Karyawan"
+		title = "Tambah Akun"
 	}
 	data.Halaman = h.halaman(r, title, "karyawan")
 	data.Halaman.Pesan = ""
@@ -337,8 +337,15 @@ func (h *Handler) simpanUbahKaryawan(w http.ResponseWriter, r *http.Request) {
 		if tag.RowsAffected() == 0 {
 			return pgx.ErrNoRows
 		}
-		if hash != "" && !sendiri {
-			return akhiriSesi(r.Context(), tx, id)
+		if hash != "" {
+			if !sendiri {
+				return akhiriSesi(r.Context(), tx, id)
+			}
+			if h.accounts != nil {
+				if currentHash := h.accounts.CurrentTokenHash(r); currentHash != "" {
+					return akhiriSesiLain(r.Context(), tx, id, currentHash)
+				}
+			}
 		}
 		return nil
 	})
@@ -361,6 +368,11 @@ func (h *Handler) simpanUbahKaryawan(w http.ResponseWriter, r *http.Request) {
 
 func akhiriSesi(ctx context.Context, tx pgx.Tx, id int) error {
 	_, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id_pengguna = $1`, id)
+	return err
+}
+
+func akhiriSesiLain(ctx context.Context, tx pgx.Tx, id int, currentTokenHash string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id_pengguna = $1 AND token_hash <> $2`, id, currentTokenHash)
 	return err
 }
 
@@ -483,17 +495,33 @@ func (h *Handler) gantiPasswordSendiri(w http.ResponseWriter, r *http.Request) {
 		gagal(w, "hash password", err)
 		return
 	}
-	// Compare against the old hash so a concurrent reset by the owner is not overwritten.
-	tag, err := h.pool.Exec(r.Context(), `
-		UPDATE pengguna SET password_hash = $3, updated_at = now()
-		WHERE id_pengguna = $1 AND password_hash = $2`, user.ID, hashLama, string(hash))
-	if err != nil {
-		gagal(w, "ganti password", err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
+	// Compare against the old hash so a concurrent reset by the owner is not overwritten,
+	// and revoke any other active sessions for this user.
+	var errPasswordStale = errors.New("password changed concurrently")
+	err = pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(r.Context(), `
+			UPDATE pengguna SET password_hash = $3, updated_at = now()
+			WHERE id_pengguna = $1 AND password_hash = $2`, user.ID, hashLama, string(hash))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errPasswordStale
+		}
+		if h.accounts != nil {
+			if currentHash := h.accounts.CurrentTokenHash(r); currentHash != "" {
+				return akhiriSesiLain(r.Context(), tx, user.ID, currentHash)
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, errPasswordStale) {
 		errs["password_lama"] = "Password Anda baru saja diubah. Muat ulang halaman lalu coba lagi."
 		h.tampilAkunSaya(w, r, http.StatusConflict, errs)
+		return
+	}
+	if err != nil {
+		gagal(w, "ganti password", err)
 		return
 	}
 	http.Redirect(w, r, "/akun?pesan=password-ubah", http.StatusSeeOther)

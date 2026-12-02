@@ -46,14 +46,14 @@
           {{if .Form.Errors.Invoice}}aria-invalid="true" aria-describedby="receiving-invoice-error"{{end}}>
         {{if .Form.Errors.Invoice}}<p class="sw-field-error" id="receiving-invoice-error">{{.Form.Errors.Invoice}}</p>{{end}}
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-12 col-sm-6 col-lg-3">
         <label class="sw-label" for="receiving-invoice-date">Tanggal faktur</label>
         <input class="form-control{{if .Form.Errors.InvoiceDate}} is-invalid{{end}}" id="receiving-invoice-date" type="date" name="tanggal_faktur"
           value="{{.Form.InvoiceDate}}" required
           {{if .Form.Errors.InvoiceDate}}aria-invalid="true" aria-describedby="receiving-invoice-date-error"{{end}}>
         {{if .Form.Errors.InvoiceDate}}<p class="sw-field-error" id="receiving-invoice-date-error">{{.Form.Errors.InvoiceDate}}</p>{{end}}
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-12 col-sm-6 col-lg-3">
         <label class="sw-label" for="receiving-date">Tanggal terima</label>
         <input class="form-control{{if .Form.Errors.ReceivedDate}} is-invalid{{end}}" id="receiving-date" type="date" name="tanggal_terima"
           value="{{.Form.ReceivedDate}}" required
@@ -100,32 +100,36 @@
             </select>
             {{if $line.UnitError}}<p class="sw-field-error" id="receiving-unit-{{$index}}-error">{{$line.UnitError}}</p>{{end}}
           </div>
-          <div class="col-6 col-lg-2">
+          <div class="col-12 col-sm-6 col-lg-2">
             <label class="sw-label" for="receiving-batch-{{$index}}">No. batch</label>
             <input class="form-control{{if $line.BatchError}} is-invalid{{end}}" id="receiving-batch-{{$index}}" name="nomor_batch"
               value="{{$line.BatchNumber}}" maxlength="100" autocomplete="off" required
               {{if $line.BatchError}}aria-invalid="true" aria-describedby="receiving-batch-{{$index}}-error"{{end}}>
             {{if $line.BatchError}}<p class="sw-field-error" id="receiving-batch-{{$index}}-error">{{$line.BatchError}}</p>{{end}}
           </div>
-          <div class="col-6 col-lg-2">
+          <div class="col-12 col-sm-6 col-lg-2">
             <label class="sw-label" for="receiving-expiry-{{$index}}">Kedaluwarsa</label>
             <input class="form-control{{if $line.ExpiryError}} is-invalid{{end}}" id="receiving-expiry-{{$index}}" type="date"
               name="tanggal_kedaluwarsa" value="{{$line.Expiry}}" required
               {{if $line.ExpiryError}}aria-invalid="true" aria-describedby="receiving-expiry-{{$index}}-error"{{end}}>
             {{if $line.ExpiryError}}<p class="sw-field-error" id="receiving-expiry-{{$index}}-error">{{$line.ExpiryError}}</p>{{end}}
           </div>
-          <div class="col-6 col-lg-2">
+          <div class="col-12 col-sm-6 col-lg-2">
             <label class="sw-label" for="receiving-quantity-{{$index}}">Jumlah</label>
             <input class="form-control sw-num{{if $line.QuantityError}} is-invalid{{end}}" id="receiving-quantity-{{$index}}" type="number"
               name="jumlah_faktur" value="{{$line.Quantity}}" min="1" step="1" inputmode="numeric" required
               {{if $line.QuantityError}}aria-invalid="true" aria-describedby="receiving-quantity-{{$index}}-error"{{end}}>
             {{if $line.QuantityError}}<p class="sw-field-error" id="receiving-quantity-{{$index}}-error">{{$line.QuantityError}}</p>{{end}}
           </div>
-          <div class="col-6 col-lg-2">
-            <label class="sw-label" for="receiving-price-{{$index}}">Harga faktur (Rp)</label>
-            <input class="form-control sw-num{{if $line.PriceError}} is-invalid{{end}}" id="receiving-price-{{$index}}" type="number"
-              name="harga_faktur" value="{{$line.InvoicePrice}}" min="0" step="1" inputmode="numeric" required
-              {{if $line.PriceError}}aria-invalid="true" aria-describedby="receiving-price-{{$index}}-error"{{end}}>
+          <div class="col-12 col-sm-6 col-lg-2">
+            <label class="sw-label" for="receiving-price-{{$index}}">Harga faktur</label>
+            <div class="sw-rupiah-field">
+              <span class="sw-rupiah-prefix" aria-hidden="true">Rp</span>
+              <input class="form-control sw-num{{if $line.PriceError}} is-invalid{{end}}" id="receiving-price-{{$index}}" type="text"
+                name="harga_faktur" value="{{$line.InvoicePrice}}" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="0" required
+                data-rupiah-input
+                {{if $line.PriceError}}aria-invalid="true" aria-describedby="receiving-price-{{$index}}-error"{{end}}>
+            </div>
             {{if $line.PriceError}}<p class="sw-field-error" id="receiving-price-{{$index}}-error">{{$line.PriceError}}</p>{{end}}
           </div>
         </div>
@@ -152,21 +156,24 @@
               {{end}}
             </select>
           </div>
-          <div class="col-6 col-lg-2">
+          <div class="col-12 col-sm-6 col-lg-2">
             <label class="sw-label" data-label-for="batch">No. batch</label>
             <input class="form-control" name="nomor_batch" data-field="batch" maxlength="100" autocomplete="off" required>
           </div>
-          <div class="col-6 col-lg-2">
+          <div class="col-12 col-sm-6 col-lg-2">
             <label class="sw-label" data-label-for="expiry">Kedaluwarsa</label>
             <input class="form-control" type="date" name="tanggal_kedaluwarsa" data-field="expiry" required>
           </div>
-          <div class="col-6 col-lg-2">
+          <div class="col-12 col-sm-6 col-lg-2">
             <label class="sw-label" data-label-for="quantity">Jumlah</label>
             <input class="form-control sw-num" type="number" name="jumlah_faktur" data-field="quantity" min="1" step="1" inputmode="numeric" required>
           </div>
-          <div class="col-6 col-lg-2">
-            <label class="sw-label" data-label-for="price">Harga faktur (Rp)</label>
-            <input class="form-control sw-num" type="number" name="harga_faktur" data-field="price" min="0" step="1" inputmode="numeric" required>
+          <div class="col-12 col-sm-6 col-lg-2">
+            <label class="sw-label" data-label-for="price">Harga faktur</label>
+            <div class="sw-rupiah-field">
+              <span class="sw-rupiah-prefix" aria-hidden="true">Rp</span>
+              <input class="form-control sw-num" type="text" name="harga_faktur" data-field="price" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="0" data-rupiah-input required>
+            </div>
           </div>
         </div>
       </fieldset>

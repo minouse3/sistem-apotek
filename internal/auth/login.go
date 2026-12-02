@@ -4,20 +4,126 @@ import (
 	"errors"
 	"html/template"
 	"log"
+	"net"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const invalidLoginMessage = "Username atau password yang anda masukkan salah!"
+const (
+	invalidLoginMessage     = "Username atau password yang anda masukkan salah!"
+	rateLimitedLoginMessage = "Terlalu banyak percobaan masuk gagal. Coba lagi beberapa menit lagi."
+	loginWindow             = 5 * time.Minute
+	maxFailuresPerAccount   = 8
+	maxFailuresPerIP        = 20
+	maxLimiterEntries       = 512
+)
+
+type failureWindow struct {
+	count   int
+	resetAt time.Time
+}
+
+type loginLimiter struct {
+	mu      sync.Mutex
+	entries map[string]failureWindow
+	now     func() time.Time
+}
+
+func newLoginLimiter() *loginLimiter {
+	return &loginLimiter{
+		entries: make(map[string]failureWindow),
+		now:     time.Now,
+	}
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
+	}
+	return strings.TrimSpace(r.RemoteAddr)
+}
+
+func (l *loginLimiter) check(ip, username string) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	if wait := l.remainingLocked("ip:"+ip, maxFailuresPerIP, now); wait > 0 {
+		return wait
+	}
+	if username != "" {
+		key := "acct:" + ip + "|" + strings.ToLower(username)
+		if wait := l.remainingLocked(key, maxFailuresPerAccount, now); wait > 0 {
+			return wait
+		}
+	}
+	return 0
+}
+
+func (l *loginLimiter) remainingLocked(key string, limit int, now time.Time) time.Duration {
+	entry, ok := l.entries[key]
+	if !ok {
+		return 0
+	}
+	if !now.Before(entry.resetAt) {
+		delete(l.entries, key)
+		return 0
+	}
+	if entry.count >= limit {
+		return entry.resetAt.Sub(now)
+	}
+	return 0
+}
+
+func (l *loginLimiter) recordFailure(ip, username string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	if len(l.entries) >= maxLimiterEntries {
+		for k, v := range l.entries {
+			if !now.Before(v.resetAt) {
+				delete(l.entries, k)
+			}
+		}
+		if len(l.entries) >= maxLimiterEntries {
+			l.entries = make(map[string]failureWindow)
+		}
+	}
+	l.bumpLocked("ip:"+ip, now)
+	if username != "" {
+		l.bumpLocked("acct:"+ip+"|"+strings.ToLower(username), now)
+	}
+}
+
+func (l *loginLimiter) bumpLocked(key string, now time.Time) {
+	entry, ok := l.entries[key]
+	if !ok || !now.Before(entry.resetAt) {
+		l.entries[key] = failureWindow{count: 1, resetAt: now.Add(loginWindow)}
+		return
+	}
+	entry.count++
+	l.entries[key] = entry
+}
+
+func (l *loginLimiter) reset(ip, username string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if username != "" {
+		delete(l.entries, "acct:"+ip+"|"+strings.ToLower(username))
+	}
+}
 
 type Service struct {
 	pool          *pgxpool.Pool
 	loginTemplate *template.Template
 	secureCookies bool
 	sessionSecret []byte
+	limiter       *loginLimiter
 }
 
 func New(pool *pgxpool.Pool, loginTemplate *template.Template, secureCookies bool, sessionSecret ...string) *Service {
@@ -30,6 +136,7 @@ func New(pool *pgxpool.Pool, loginTemplate *template.Template, secureCookies boo
 		loginTemplate: loginTemplate,
 		secureCookies: secureCookies,
 		sessionSecret: secret,
+		limiter:       newLoginLimiter(),
 	}
 }
 
@@ -57,8 +164,21 @@ func (s *Service) SubmitLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	username := strings.TrimSpace(r.PostForm.Get("username"))
+	ip := clientIP(r)
+	if s.limiter != nil {
+		if wait := s.limiter.check(ip, username); wait > 0 {
+			seconds := max(1, int(wait.Seconds())+1)
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+			s.renderLogin(w, http.StatusTooManyRequests, loginData{Username: username, Error: rateLimitedLoginMessage})
+			return
+		}
+	}
+
 	token, expiresAt, err := s.signIn(r.Context(), username, r.PostForm.Get("password"))
 	if errors.Is(err, errInvalidCredentials) {
+		if s.limiter != nil {
+			s.limiter.recordFailure(ip, username)
+		}
 		s.renderLogin(w, http.StatusUnauthorized, loginData{Username: username, Error: invalidLoginMessage, Invalid: true})
 		return
 	}
@@ -66,6 +186,9 @@ func (s *Service) SubmitLogin(w http.ResponseWriter, r *http.Request) {
 		log.Printf("login: %v", err)
 		s.renderLogin(w, http.StatusInternalServerError, loginData{Username: username, Error: "Tidak dapat masuk saat ini. Coba lagi."})
 		return
+	}
+	if s.limiter != nil {
+		s.limiter.reset(ip, username)
 	}
 
 	s.setSessionCookie(w, r, token, expiresAt)

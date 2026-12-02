@@ -1,6 +1,11 @@
 {{define "content"}}
 <div class="sw-page-header">
-  <h1 class="sw-page-title">Satuan</h1>
+  <div class="d-flex align-items-center gap-3">
+    <a class="sw-icon-btn" href="/obat" aria-label="Kembali ke Data Obat" title="Kembali">
+      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-arrow-left"></use></svg>
+    </a>
+    <h1 class="sw-page-title">Satuan</h1>
+  </div>
 </div>
 
 {{if .Pesan}}<p class="sw-notice sw-notice-sage mb-3" role="status">{{.Pesan}}</p>{{end}}
@@ -27,23 +32,35 @@
         <tr>
           <th scope="col">Nama Satuan</th>
           <th scope="col" class="text-end">Dipakai</th>
-          <th scope="col" class="text-end">Ubah</th>
         </tr>
       </thead>
       <tbody>
         {{range .Daftar}}
         <tr>
-          <td class="fw-semibold">{{.Nama}}</td>
-          <td class="text-end sw-num">{{angkaInt .JumlahObat}} obat</td>
-          <td class="text-end">
-            <a class="sw-icon-btn sw-icon-btn-sm" href="/satuan/{{.ID}}/ubah" aria-label="Ubah satuan {{.Nama}}" title="Ubah satuan">
-              <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-pencil"></use></svg>
-            </a>
+          <td class="fw-semibold">
+            <div>{{.Nama}}</div>
+            <details class="sw-inline-edit" {{if eq $.EditID .ID}}open{{end}}>
+              <summary class="sw-meta mt-1">Ubah nama</summary>
+              <form class="sw-inline-edit-form" method="post" action="/satuan/{{.ID}}/ubah" novalidate>
+                <div class="sw-inline-edit-field">
+                  <label class="visually-hidden" for="nama-satuan-{{.ID}}">Nama satuan {{.Nama}}</label>
+                  <input class="form-control{{if and (eq $.EditID .ID) $.EditError}} is-invalid{{end}}" id="nama-satuan-{{.ID}}" name="nama_satuan"
+                    value="{{if and (eq $.EditID .ID) (ne $.EditName "")}}{{$.EditName}}{{else}}{{.Nama}}{{end}}"
+                    maxlength="50" required
+                    {{if and (eq $.EditID .ID) $.EditError}}aria-invalid="true" aria-describedby="nama-satuan-{{.ID}}-error"{{end}}>
+                  {{if and (eq $.EditID .ID) $.EditError}}
+                  <p class="sw-field-error" id="nama-satuan-{{.ID}}-error">{{$.EditError}}</p>
+                  {{end}}
+                </div>
+                <button class="sw-btn sw-btn-primary" type="submit">Simpan</button>
+              </form>
+            </details>
           </td>
+          <td class="text-end sw-num text-nowrap">{{angkaInt .JumlahObat}} obat</td>
         </tr>
         {{else}}
         <tr>
-          <td colspan="3" class="text-center py-4 sw-meta">Belum ada satuan.</td>
+          <td colspan="2" class="text-center py-4 sw-meta">Belum ada satuan.</td>
         </tr>
         {{end}}
       </tbody>

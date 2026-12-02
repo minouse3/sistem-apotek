@@ -59,11 +59,15 @@
     </div>
 
     {{if and .Baru .Pemilik}}
-    <div class="col-sm-6">
-      <label class="sw-label" for="harga_jual">Harga jual satuan dasar (Rp)</label>
-      <input class="form-control sw-num{{if index .Errors "harga_jual"}} is-invalid{{end}}" id="harga_jual" name="harga_jual"
-        value="{{.Isian.HargaDasar}}" inputmode="numeric" maxlength="11"
-        {{if index .Errors "harga_jual"}}aria-invalid="true" aria-describedby="harga_jual-error"{{end}}>
+    <div class="col-12 col-sm-6">
+      <label class="sw-label" for="harga_jual">Harga jual satuan dasar</label>
+      <div class="sw-rupiah-field">
+        <span class="sw-rupiah-prefix" aria-hidden="true">Rp</span>
+        <input class="form-control sw-num{{if index .Errors "harga_jual"}} is-invalid{{end}}" id="harga_jual" name="harga_jual"
+          type="text" value="{{.Isian.HargaDasar}}" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="0"
+          data-rupiah-input
+          {{if index .Errors "harga_jual"}}aria-invalid="true" aria-describedby="harga_jual-error"{{end}}>
+      </div>
       {{with index .Errors "harga_jual"}}<p class="sw-field-error" id="harga_jual-error">{{.}}</p>{{end}}
     </div>
     {{end}}

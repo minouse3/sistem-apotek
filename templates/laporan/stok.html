@@ -1,12 +1,8 @@
 {{define "content"}}
 <div class="sw-page-header">
   <h1 class="sw-page-title">Laporan Stok Batch</h1>
+  {{if .IsOwner}}
   <div class="sw-header-actions sw-no-print">
-    <a href="/laporan/hampir-ed" class="sw-btn sw-btn-secondary">
-      <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-clock"></use></svg>
-      <span>Batch Hampir ED</span>
-    </a>
-    {{if .IsOwner}}
     <a href="/laporan/stok/export.csv?q={{.Filter.Keyword}}&amp;rak={{.Filter.Rak}}&amp;zona={{.Filter.Zona}}&amp;status={{.Filter.Status}}" class="sw-btn sw-btn-secondary">
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-download"></use></svg>
       <span>Unduh CSV</span>
@@ -15,8 +11,8 @@
       <svg class="sw-icon" width="16" height="16" aria-hidden="true"><use href="/static/vendor/phosphor/icons.svg#ph-printer"></use></svg>
       <span>Cetak</span>
     </button>
-    {{end}}
   </div>
+  {{end}}
 </div>
 
 {{if .FilterError}}
@@ -24,7 +20,32 @@
 {{end}}
 
 <section class="sw-panel">
+  <nav class="sw-filter-bar mb-3 sw-no-print" aria-label="Filter cepat zona ED">
+    <a href="/laporan/stok" class="sw-filter-pill{{if eq .Filter.Zona ""}} is-active{{end}}"{{if eq .Filter.Zona ""}} aria-current="page"{{end}}>Semua</a>
+    <a href="/laporan/stok?zona=PERHATIAN" class="sw-filter-pill{{if eq .Filter.Zona "PERHATIAN"}} is-active{{end}}"{{if eq .Filter.Zona "PERHATIAN"}} aria-current="page"{{end}}>
+      <span>Perhatian</span>
+      <span class="sw-badge sw-badge-amber sw-num">{{angka .Zones.Perhatian}}</span>
+    </a>
+    <a href="/laporan/stok?zona=MERAH" class="sw-filter-pill{{if eq .Filter.Zona "MERAH"}} is-active{{end}}"{{if eq .Filter.Zona "MERAH"}} aria-current="page"{{end}}>
+      <span>Merah &le; 30 hr</span>
+      <span class="sw-badge sw-badge-rose sw-num">{{angka .Zones.Merah}}</span>
+    </a>
+    <a href="/laporan/stok?zona=KUNING" class="sw-filter-pill{{if eq .Filter.Zona "KUNING"}} is-active{{end}}"{{if eq .Filter.Zona "KUNING"}} aria-current="page"{{end}}>
+      <span>Kuning 31-60 hr</span>
+      <span class="sw-badge sw-badge-amber sw-num">{{angka .Zones.Kuning}}</span>
+    </a>
+    <a href="/laporan/stok?zona=HIJAU" class="sw-filter-pill{{if eq .Filter.Zona "HIJAU"}} is-active{{end}}"{{if eq .Filter.Zona "HIJAU"}} aria-current="page"{{end}}>
+      <span>Hijau &gt; 60 hr</span>
+      <span class="sw-badge sw-badge-sage sw-num">{{angka .Zones.Hijau}}</span>
+    </a>
+    <a href="/laporan/stok?zona=HABIS" class="sw-filter-pill{{if eq .Filter.Zona "HABIS"}} is-active{{end}}"{{if eq .Filter.Zona "HABIS"}} aria-current="page"{{end}}>
+      <span>Habis</span>
+      <span class="sw-badge sw-badge-neutral sw-num">{{angka .Zones.Habis}}</span>
+    </a>
+  </nav>
+
   <form method="get" action="/laporan/stok" class="sw-filter-grid mb-3 sw-no-print">
+    {{if .Filter.Zona}}<input type="hidden" name="zona" value="{{.Filter.Zona}}">{{end}}
     <div class="sw-filter-grow">
       <label for="keyword" class="sw-label">Cari obat atau batch</label>
       <input
@@ -43,17 +64,6 @@
         {{range .Racks}}
         <option value="{{.}}"{{if eq $.Filter.Rak .}} selected{{end}}>{{.}}</option>
         {{end}}
-      </select>
-    </div>
-
-    <div class="sw-filter-select">
-      <label for="zona" class="sw-label">Zona ED</label>
-      <select class="form-select" id="zona" name="zona">
-        <option value="">Semua zona</option>
-        <option value="MERAH"{{if eq .Filter.Zona "MERAH"}} selected{{end}}>Merah (&le; 30 hr)</option>
-        <option value="KUNING"{{if eq .Filter.Zona "KUNING"}} selected{{end}}>Kuning (31-60 hr)</option>
-        <option value="HIJAU"{{if eq .Filter.Zona "HIJAU"}} selected{{end}}>Hijau (&gt; 60 hr)</option>
-        <option value="HABIS"{{if eq .Filter.Zona "HABIS"}} selected{{end}}>Habis</option>
       </select>
     </div>
 
